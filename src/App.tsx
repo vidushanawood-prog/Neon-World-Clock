@@ -1664,8 +1664,13 @@ export default function App() {
         'Cartoons Hub',
         '50,000+ classic cartoons, animated movies, Scooby-Doo & YouTube feeds',
         <CartoonsPage
+          watchlist={movieWatchlist}
+          watchlistIds={movieWatchlistIds}
+          isCloudSynced={isMovieWatchlistCloudSynced}
           isProUser={isProUser}
           onRequireUpgrade={openUpgradeModal}
+          onToggleWatchlist={handleToggleMovieWatchlist}
+          onOpenAccount={handleOpenAccountFromMovies}
         />
       );
     }

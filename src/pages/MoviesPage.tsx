@@ -45,14 +45,11 @@ import {
   CURATED_PUBLIC_MOVIES,
   fetchPublicMoviesCatalog,
   PUBLIC_MOVIE_CATEGORIES,
-  publicMovieToPlayerMedia,
+  publicMovieToPlayableMedia,
   type PublicMovieCategoryId,
   type PublicMovieItem,
 } from '../services/publicMoviesCatalog';
-import {
-  EmbedPlayerModal,
-  type EmbedPlayerMedia,
-} from '../components/EmbedPlayerModal';
+import { UnifiedMediaPlayerSection } from '../components/UnifiedMediaPlayerSection';
 
 export interface MovieNavigationTarget {
   id?: number;
@@ -392,7 +389,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
     const [publicSourcesUsed, setPublicSourcesUsed] = useState<string[]>(['Classic Archive']);
     const [isLoadingPublic, setIsLoadingPublic] = useState<boolean>(false);
     const [isLoadingMorePublic, setIsLoadingMorePublic] = useState<boolean>(false);
-    const [activeModalMedia, setActiveModalMedia] = useState<EmbedPlayerMedia | null>(null);
+    const [activePublicMovie, setActivePublicMovie] = useState<PublicMovieItem | null>(null);
 
     // 300ms Debounced Live Search
     useEffect(() => {
@@ -541,7 +538,8 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
           );
           return;
         }
-        setActiveModalMedia(publicMovieToPlayerMedia(item));
+        setActivePublicMovie(item);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       },
       [onRequireUpgrade]
     );
@@ -743,8 +741,85 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
 
     return (
       <div className="space-y-8">
+        {/* Inline Unified Public Cinema Theater (Same Player Experience as Watch Movie & Cartoons) */}
+        {activePublicMovie && (
+          <section
+            aria-label={`Now Playing ${activePublicMovie.title}`}
+            className="space-y-4 rounded-3xl border border-sky-400/35 bg-[#060d1f]/95 p-5 shadow-[0_24px_64px_-24px_rgba(14,165,233,0.4)] sm:p-6"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums">
+                  <span className="font-semibold text-emerald-300">{activePublicMovie.source}</span>
+                  {activePublicMovie.year && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{activePublicMovie.year}</span>
+                    </>
+                  )}
+                  <span aria-hidden="true">·</span>
+                  <span>{activePublicMovie.category}</span>
+                  {activePublicMovie.runtime && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{activePublicMovie.runtime}</span>
+                    </>
+                  )}
+                  {activePublicMovie.rating && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-semibold text-amber-300">
+                        ★ {activePublicMovie.rating}
+                      </span>
+                    </>
+                  )}
+                </div>
+                <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl">
+                  {activePublicMovie.title}
+                </h2>
+                {activePublicMovie.description && (
+                  <p className="max-w-3xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    {activePublicMovie.description}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {activePublicMovie.archiveId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const archiveId = activePublicMovie.archiveId;
+                      setActivePublicMovie(null);
+                      onOpenMovie({ archiveId });
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3.5 text-xs font-semibold text-sky-200 transition-colors hover:border-sky-300 hover:bg-sky-500/25 hover:text-white whitespace-nowrap"
+                  >
+                    <Film className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Open Full Details Page</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setActivePublicMovie(null)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-xs font-semibold text-slate-200 transition-colors hover:border-rose-400/50 hover:bg-rose-500/20 hover:text-white whitespace-nowrap"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  <span>Close Player</span>
+                </button>
+              </div>
+            </div>
+
+            <UnifiedMediaPlayerSection
+              media={publicMovieToPlayableMedia(activePublicMovie)}
+              autoPlay={true}
+            />
+          </section>
+        )}
+
         {/* 1. Featured Ad-Free Cinema Hero Banner */}
-        {!isFilteredGridMode && !isMyListMode && !isFreeFullMode && !isPublicCatalogMode && featuredMovie && (
+        {!activePublicMovie && !isFilteredGridMode && !isMyListMode && !isFreeFullMode && !isPublicCatalogMode && featuredMovie && (
           <section
             aria-label="Featured Movie"
             className="relative overflow-hidden rounded-3xl border border-sky-400/25 bg-[#060d1f] shadow-[0_24px_64px_-24px_rgba(14,165,233,0.35)]"
@@ -1522,8 +1597,8 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
                         Public Cinema · Zero-Key In-App Player
                       </h2>
                       <p className="text-xs text-slate-400">
-                        Play public-domain classics &amp; open feeds right inside the responsive
-                        modal with Open in New Tab fallback
+                        Play public-domain classics &amp; open feeds right inside the unified
+                        in-app theater with Open in New Tab fallback
                       </p>
                     </div>
                     <button
@@ -1682,11 +1757,6 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
           </div>
         )}
 
-        {/* Responsive In-App Video Player Modal with Open in New Tab Fallback */}
-        <EmbedPlayerModal
-          media={activeModalMedia}
-          onClose={() => setActiveModalMedia(null)}
-        />
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import type { EmbedPlayerMedia } from '../components/EmbedPlayerModal';
+import type { UnifiedPlayableMedia } from '../components/UnifiedMediaPlayerSection';
 
 export type PublicMovieCategoryId =
   | 'all'
@@ -638,20 +638,23 @@ export async function fetchPublicMoviesCatalog(options: {
   return result;
 }
 
-export function publicMovieToPlayerMedia(item: PublicMovieItem): EmbedPlayerMedia {
+export function publicMovieToPlayableMedia(item: PublicMovieItem): UnifiedPlayableMedia {
   return {
     id: item.id,
     title: item.title,
     year: item.year,
     category: item.category,
     sourceLabel: item.source,
-    subtitle: item.runtime || item.rating ? [item.runtime, item.rating ? `★ ${item.rating}` : ''].filter(Boolean).join(' · ') : undefined,
+    subtitle:
+      item.runtime || item.rating
+        ? [item.runtime, item.rating ? `★ ${item.rating}` : ''].filter(Boolean).join(' · ')
+        : undefined,
     description: item.description,
-    thumbnailUrl: item.posterUrl,
+    posterUrl: item.posterUrl,
+    archiveId: item.archiveId,
     embedUrl: item.embedUrl,
     directVideoUrl: item.directVideoUrl,
+    youtubeEmbedUrl: item.alternateEmbedUrl,
     externalUrl: item.externalUrl,
-    alternateEmbedUrl: item.alternateEmbedUrl,
-    alternateLabel: item.alternateLabel,
   };
 }
