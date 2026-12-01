@@ -18,6 +18,7 @@ import {
   Moon,
   Orbit,
   Plane,
+  Presentation,
   Radio,
   RotateCcw,
   Search,
@@ -105,6 +106,7 @@ import { EntertainmentLivePage } from './pages/EntertainmentLivePage';
 import { MoviesPage, type MovieNavigationTarget } from './pages/MoviesPage';
 import { MovieDetailPage } from './pages/MovieDetailPage';
 import { AccountPage } from './pages/AccountPage';
+import { PresentationDeckPage } from './pages/PresentationDeckPage';
 import { getLiveTvChannelForCountry } from './data/liveTvChannels';
 import { useMovieWatchlist } from './services/movieWatchlist';
 import type { TmdbMovie } from './services/tmdb';
@@ -262,8 +264,15 @@ export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => getActiveSession());
   const [entryStage, setEntryStage] = useState<EntryStage>(() => {
-    if (typeof window !== 'undefined' && window.location.hash.toLowerCase().startsWith('#/account')) {
-      return 'dashboard';
+    if (typeof window !== 'undefined') {
+      const h = window.location.hash.toLowerCase();
+      if (
+        h.startsWith('#/account') ||
+        h.startsWith('#/presentation') ||
+        h.startsWith('#/deck')
+      ) {
+        return 'dashboard';
+      }
     }
     return getActiveSession() ? 'dashboard' : 'landing';
   });
@@ -910,7 +919,8 @@ export default function App() {
       route.page === 'live-radio' ||
       route.page === 'entertainment-live' ||
       route.page === 'movies' ||
-      route.page === 'movie-detail'
+      route.page === 'movie-detail' ||
+      route.page === 'presentation'
     ) {
       if (
         (route.page === 'live-tv' || route.page === 'live-radio') &&
@@ -1641,6 +1651,21 @@ export default function App() {
           onToggleWatchlist={handleToggleMovieWatchlist}
           onBackToMovies={handleBackToMovies}
           onOpenMovie={handleOpenMovieDetail}
+        />
+      );
+    }
+
+    // 1G. Dedicated Full-Screen Interactive Cyberpunk Presentation Deck (#/presentation & #/deck)
+    if (route.page === 'presentation') {
+      return (
+        <PresentationDeckPage
+          now={now}
+          issPosition={issPosition}
+          fxState={fxState}
+          isProUser={isProUser}
+          onExit={() => navigate({ page: 'home' })}
+          onNavigateRoute={(nextRoute) => navigate(nextRoute)}
+          onOpenUpgrade={() => openUpgradeModal('Upgrade to Pro for unlimited global access')}
         />
       );
     }
@@ -2581,6 +2606,27 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => {
+                anthemController.stopAnthem();
+                handleMenuNavigate({ page: 'presentation' });
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
+                route.page === 'presentation'
+                  ? 'border-cyan-400/60 bg-cyan-500/20 text-white'
+                  : 'border-white/[0.07] bg-white/[0.03] text-slate-200 hover:border-cyan-400/40 hover:bg-white/[0.07]'
+              }`}
+            >
+              <Presentation className="h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
+              <div className="min-w-0">
+                <p>Presentation Deck</p>
+                <p className="truncate text-[11px] font-normal text-slate-400">
+                  Interactive 12-slide cyberpunk feature showcase &amp; live demos
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
               onClick={() => handleMenuNavigate({ page: 'football', code: focusedCountry.iso })}
               className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
                 route.page === 'football'
@@ -2831,6 +2877,10 @@ export default function App() {
               'Opening operator sign in and human verification gate.'
             );
           }}
+          onOpenPresentation={() => {
+            setEntryStage('dashboard');
+            navigate({ page: 'presentation' });
+          }}
         />
       ) : entryStage === 'auth' ? (
         <AuthGate
@@ -2934,7 +2984,8 @@ export default function App() {
           route.page === 'live-radio' ||
           route.page === 'entertainment-live' ||
           route.page === 'movies' ||
-          route.page === 'movie-detail'
+          route.page === 'movie-detail' ||
+          route.page === 'presentation'
         }
       />
 

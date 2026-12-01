@@ -15,7 +15,8 @@ export type AppRoute =
   | { page: 'entertainment-live' }
   | { page: 'movies' }
   | { page: 'movie-detail'; id?: number; archiveId?: string }
-  | { page: 'account' };
+  | { page: 'account' }
+  | { page: 'presentation' };
 
 export function parseHashRoute(rawHash: string): AppRoute {
   const cleaned = rawHash.replace(/^#/, '').trim();
@@ -82,6 +83,9 @@ export function parseHashRoute(rawHash: string): AppRoute {
     }
     case 'account':
       return { page: 'account' };
+    case 'presentation':
+    case 'deck':
+      return { page: 'presentation' };
     default:
       return { page: 'home' };
   }
@@ -132,6 +136,8 @@ export function routeToHash(route: AppRoute): string {
       return route.id ? `#/movies/${route.id}` : '#/movies';
     case 'account':
       return '#/account';
+    case 'presentation':
+      return '#/presentation';
   }
 }
 

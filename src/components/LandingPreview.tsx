@@ -7,6 +7,7 @@ import {
   Layers,
   Moon,
   Plane,
+  Presentation,
   Satellite,
   Sun,
   TrendingUp,
@@ -21,6 +22,7 @@ interface LandingPreviewProps {
   now: Date;
   issPosition: IssPosition;
   onLaunch: () => void;
+  onOpenPresentation?: () => void;
 }
 
 const PREVIEW_HUBS = [
@@ -85,6 +87,7 @@ export const LandingPreview: React.FC<LandingPreviewProps> = ({
   now,
   issPosition,
   onLaunch,
+  onOpenPresentation,
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -245,6 +248,17 @@ export const LandingPreview: React.FC<LandingPreviewProps> = ({
               <Layers className="h-4 w-4 text-sky-400" aria-hidden="true" />
               <span>Preview Features</span>
             </button>
+
+            {onOpenPresentation && (
+              <button
+                type="button"
+                onClick={onOpenPresentation}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-fuchsia-400/35 bg-fuchsia-500/12 px-6 text-sm font-semibold text-fuchsia-100 backdrop-blur-xl transition-colors hover:border-fuchsia-300/60 hover:bg-fuchsia-500/22 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fuchsia-400 whitespace-nowrap"
+              >
+                <Presentation className="h-4 w-4 text-fuchsia-300" aria-hidden="true" />
+                <span>Presentation Deck</span>
+              </button>
+            )}
           </div>
         </div>
 
