@@ -5,7 +5,9 @@ export const FREE_LIMITS = {
   LIVE_TV: 4,
   LIVE_RADIO: 4,
   ENTERTAINMENT: 4,
-  MOVIES: 4,
+  MOVIES: 10,
+  CARTOONS: 10,
+  BOOKS: 10,
   CATEGORY_ITEMS: 4,
 } as const;
 
@@ -31,6 +33,69 @@ export const PRO_DURATION_DAYS = 30;
 export const PRO_DURATION_MS = PRO_DURATION_DAYS * 24 * 60 * 60 * 1000;
 export const PRO_REDEEM_CODE = 'Vidusha5621';
 export const ADMIN_PIN_CODE = '5621';
+
+/**
+ * AirPay Payment Gateway Hook Configuration (Ready for post-O/L live credentials & checkout endpoint).
+ * Flip `enabled` to `true` and set `merchantId` + `checkoutEndpoint` once AirPay credentials are provisioned.
+ */
+export const AIRPAY_GATEWAY_CONFIG = {
+  enabled: false,
+  providerName: 'AirPay',
+  packageTitle: 'Rs. 500 Pro / VIP Package',
+  amountLkr: PRO_BASE_PRICE_LKR,
+  currency: 'LKR',
+  durationDays: PRO_DURATION_DAYS,
+  merchantId: '',
+  checkoutEndpoint: '',
+} as const;
+
+export interface AirPayOrderDraft {
+  orderId: string;
+  amountLkr: number;
+  currency: string;
+  packageName: string;
+  userUid: string | null;
+  userEmail: string;
+  createdAt: number;
+}
+
+export function buildAirPayOrderDraft(params: {
+  userUid?: string | null;
+  userEmail?: string | null;
+}): AirPayOrderDraft {
+  const randomSuffix = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return {
+    orderId: `NWC-VIP-${Date.now().toString(36).toUpperCase()}-${randomSuffix}`,
+    amountLkr: AIRPAY_GATEWAY_CONFIG.amountLkr,
+    currency: AIRPAY_GATEWAY_CONFIG.currency,
+    packageName: AIRPAY_GATEWAY_CONFIG.packageTitle,
+    userUid: params.userUid ?? null,
+    userEmail: (params.userEmail || 'guest@neonworldclock.app').trim(),
+    createdAt: Date.now(),
+  };
+}
+
+const DEV_VIP_PREVIEW_KEY = 'neon_world_clock_dev_vip_preview_v1';
+
+export function readDevVipPreviewFlag(): boolean {
+  try {
+    return localStorage.getItem(DEV_VIP_PREVIEW_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveDevVipPreviewFlag(enabled: boolean): void {
+  try {
+    if (enabled) {
+      localStorage.setItem(DEV_VIP_PREVIEW_KEY, 'true');
+    } else {
+      localStorage.removeItem(DEV_VIP_PREVIEW_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export interface LocalGuestSubscription {
   plan: 'free' | 'pro';

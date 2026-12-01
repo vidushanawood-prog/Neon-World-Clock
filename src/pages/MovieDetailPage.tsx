@@ -547,7 +547,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                   {freeSpotlightMovies.map((fm, idx) => {
                     const fmPoster = getPosterUrl(fm.poster_path, 'w342');
                     const showPoster = Boolean(fmPoster && !brokenSimilarPosters[fm.id]);
-                    const locked = !isProUser && idx >= FREE_LIMITS.CATEGORY_ITEMS;
+                    const locked = !isProUser && idx >= FREE_LIMITS.MOVIES;
                     return (
                       <button
                         key={fm.archiveId || fm.id}
@@ -555,7 +555,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                         onClick={() => {
                           if (locked) {
                             onRequireUpgrade?.(
-                              `Unlock "${fm.title}" and all full-length movies with Neon Pro (Free plan includes the first ${FREE_LIMITS.CATEGORY_ITEMS} movies per category).`
+                              `Unlock "${fm.title}" and all full-length movies with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.MOVIES} movies).`
                             );
                             return;
                           }
@@ -565,10 +565,16 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                       >
                         <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-emerald-400/25 bg-[#081226] transition-transform duration-200 ease-out will-change-transform group-hover:scale-[1.03] group-hover:border-emerald-400/60">
                           {locked && (
-                            <span className="pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_12px_rgba(232,121,249,0.35)]">
-                              <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
-                              Pro
-                            </span>
+                            <>
+                              <div
+                                className="pointer-events-none absolute inset-0 z-[5] bg-slate-950/45 backdrop-blur-[1px]"
+                                aria-hidden="true"
+                              />
+                              <span className="pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/55 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_14px_rgba(232,121,249,0.4)]">
+                                <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
+                                Rs. 500 Pro
+                              </span>
+                            </>
                           )}
                           {showPoster ? (
                             <img
@@ -670,7 +676,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                     const simPoster = getPosterUrl(sim.poster_path, 'w342');
                     const showSimPoster = Boolean(simPoster && !brokenSimilarPosters[sim.id]);
                     const simYear = getMovieYear(sim.release_date);
-                    const locked = !isProUser && idx >= FREE_LIMITS.CATEGORY_ITEMS;
+                    const locked = !isProUser && idx >= FREE_LIMITS.MOVIES;
                     return (
                       <button
                         key={sim.id}
@@ -678,7 +684,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                         onClick={() => {
                           if (locked) {
                             onRequireUpgrade?.(
-                              `Unlock "${sim.title}" and all related titles with Neon Pro (Free plan includes the first ${FREE_LIMITS.CATEGORY_ITEMS} movies per category).`
+                              `Unlock "${sim.title}" and all related titles with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.MOVIES} movies).`
                             );
                             return;
                           }
@@ -688,10 +694,16 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                       >
                         <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/[0.09] bg-[#081226] transition-transform duration-200 ease-out will-change-transform group-hover:scale-[1.03] group-hover:border-sky-400/45">
                           {locked && (
-                            <span className="pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_12px_rgba(232,121,249,0.35)]">
-                              <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
-                              Pro
-                            </span>
+                            <>
+                              <div
+                                className="pointer-events-none absolute inset-0 z-[5] bg-slate-950/45 backdrop-blur-[1px]"
+                                aria-hidden="true"
+                              />
+                              <span className="pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/55 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_14px_rgba(232,121,249,0.4)]">
+                                <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
+                                Rs. 500 Pro
+                              </span>
+                            </>
                           )}
                           {showSimPoster ? (
                             <img

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowUpDown,
   Bell,
+  BookOpen,
   Cable,
   CalendarClock,
   Check,
@@ -109,6 +110,7 @@ import { MovieDetailPage } from './pages/MovieDetailPage';
 import { AccountPage } from './pages/AccountPage';
 import { PresentationDeckPage } from './pages/PresentationDeckPage';
 import { CartoonsPage } from './pages/CartoonsPage';
+import { BooksPage } from './pages/BooksPage';
 import { getLiveTvChannelForCountry } from './data/liveTvChannels';
 import { useMovieWatchlist } from './services/movieWatchlist';
 import type { TmdbMovie } from './services/tmdb';
@@ -118,7 +120,9 @@ import {
   isProActive,
   isProExpired,
   PRO_DURATION_MS,
+  readDevVipPreviewFlag,
   readGuestSubscription,
+  saveDevVipPreviewFlag,
   saveGuestProSubscription,
   type LocalGuestSubscription,
 } from './services/subscription';
@@ -461,12 +465,23 @@ export default function App() {
     []
   );
 
+  const [devVipPreview, setDevVipPreview] = useState<boolean>(() => readDevVipPreviewFlag());
+
+  const handleToggleDevVipPreview = useCallback(() => {
+    setDevVipPreview((prev) => {
+      const next = !prev;
+      saveDevVipPreviewFlag(next);
+      return next;
+    });
+  }, []);
+
   const isProUser = useMemo(() => {
+    if (devVipPreview) return true;
     if (firebaseUser && firebaseUser.emailVerified) {
       return isProActive(userProfile);
     }
     return guestSub.plan === 'pro' && Boolean(guestSub.proExpiresAt && Date.now() <= guestSub.proExpiresAt);
-  }, [firebaseUser, userProfile, guestSub]);
+  }, [devVipPreview, firebaseUser, userProfile, guestSub]);
 
   const isCountryLocked = useCallback(
     (iso: string) => !isProUser && !freeCountryIsoSet.has(iso.toLowerCase()),
@@ -923,6 +938,7 @@ export default function App() {
       route.page === 'movies' ||
       route.page === 'movie-detail' ||
       route.page === 'cartoons' ||
+      route.page === 'books' ||
       route.page === 'presentation'
     ) {
       if (
@@ -1664,6 +1680,24 @@ export default function App() {
         'Cartoons Hub',
         '50,000+ classic cartoons, animated movies, Scooby-Doo & YouTube feeds',
         <CartoonsPage
+          watchlist={movieWatchlist}
+          watchlistIds={movieWatchlistIds}
+          isCloudSynced={isMovieWatchlistCloudSynced}
+          isProUser={isProUser}
+          onRequireUpgrade={openUpgradeModal}
+          onToggleWatchlist={handleToggleMovieWatchlist}
+          onOpenAccount={handleOpenAccountFromMovies}
+        />
+      );
+    }
+
+    // 1G-3. Dedicated Full-Screen Books Library (#/books & #/books/:category)
+    if (route.page === 'books') {
+      return renderDedicatedSubPage(
+        'Books Library',
+        'Millions of open-access Internet Archive books, multilingual filters, reader & downloads',
+        <BooksPage
+          initialCategory={route.category}
           watchlist={movieWatchlist}
           watchlistIds={movieWatchlistIds}
           isCloudSynced={isMovieWatchlistCloudSynced}
@@ -2645,6 +2679,62 @@ export default function App() {
               </div>
             </button>
 
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  anthemController.stopAnthem();
+                  handleMenuNavigate({ page: 'books' });
+                }}
+                className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
+                  route.page === 'books'
+                    ? 'border-emerald-400/60 bg-emerald-500/20 text-white'
+                    : 'border-white/[0.07] bg-white/[0.03] text-slate-200 hover:border-emerald-400/40 hover:bg-white/[0.07]'
+                }`}
+              >
+                <BookOpen className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p>Books</p>
+                  <p className="truncate text-[11px] font-normal text-slate-400">
+                    Open digital library · Multilingual search, reader &amp; PDF/EPUB
+                  </p>
+                </div>
+              </button>
+
+              <div className="grid grid-cols-2 gap-1.5 pl-2">
+                {(
+                  [
+                    { id: 'all', label: 'All Books' },
+                    { id: 'mystery-detective', label: 'Mystery & Detective' },
+                    { id: 'fiction-classics', label: 'Fiction & Classics' },
+                    { id: 'science-tech', label: 'Science & Tech' },
+                    { id: 'history-biography', label: 'History & Bio' },
+                    { id: 'kids-fairy-tales', label: 'Kids & Fairy Tales' },
+                    { id: 'comics-periodicals', label: 'Comics & Magazines' },
+                  ] as const
+                ).map((cat) => {
+                  const isActiveCat = route.page === 'books' && route.category === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        anthemController.stopAnthem();
+                        handleMenuNavigate({ page: 'books', category: cat.id });
+                      }}
+                      className={`truncate rounded-lg border px-2.5 py-1.5 text-left text-[11px] font-medium transition-colors ${
+                        isActiveCat
+                          ? 'border-emerald-400/55 bg-emerald-500/20 text-white'
+                          : 'border-white/[0.06] bg-white/[0.02] text-slate-300 hover:border-emerald-400/35 hover:text-white'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={() => {
@@ -3027,6 +3117,7 @@ export default function App() {
           route.page === 'movies' ||
           route.page === 'movie-detail' ||
           route.page === 'cartoons' ||
+          route.page === 'books' ||
           route.page === 'presentation'
         }
       />
@@ -3067,6 +3158,8 @@ export default function App() {
         }
         userEmail={firebaseUser?.email || authSession?.email || null}
         isSignedIn={Boolean(firebaseUser && firebaseUser.emailVerified)}
+        isDevVipPreview={devVipPreview}
+        onToggleDevVipPreview={handleToggleDevVipPreview}
         onClose={() => setUpgradeModalState({ open: false, reason: null })}
         onOpenAuth={() => navigate({ page: 'account' })}
         onCompleteActivation={handleCompleteProActivation}

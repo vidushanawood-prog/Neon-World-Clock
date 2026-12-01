@@ -153,17 +153,29 @@ const CartoonPosterCard: React.FC<CartoonPosterCardProps> = React.memo(
               </div>
             )}
 
-            {/* Subtle Pro Lock Badge */}
+            {/* Live-TV-Matched Neon Lock Overlay & Rs. 500 Pro / VIP Badge */}
             {isLocked && (
-              <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-slate-950/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_14px_rgba(232,121,249,0.35)]">
-                <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
-                Pro
-              </span>
+              <>
+                <div
+                  className="pointer-events-none absolute inset-0 z-[5] bg-slate-950/45 backdrop-blur-[1px]"
+                  aria-hidden="true"
+                />
+                <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/55 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_16px_rgba(232,121,249,0.4)]">
+                  <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
+                  Rs. 500 Pro
+                </span>
+              </>
             )}
 
-            {/* Hover Play Scrim */}
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-500 text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.65)]">
+            {/* Hover Play / Unlock Scrim */}
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/25 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+              <span
+                className={`flex h-11 w-11 items-center justify-center rounded-full ${
+                  isLocked
+                    ? 'border border-fuchsia-400/60 bg-slate-950/95 text-cyan-300 shadow-[0_0_24px_rgba(232,121,249,0.55)]'
+                    : 'bg-sky-500 text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.65)]'
+                }`}
+              >
                 {isLocked ? (
                   <Lock className="h-4.5 w-4.5" aria-hidden="true" />
                 ) : (
@@ -491,7 +503,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
     }, [activeCartoon, activeCategory, isLoading, isLoadingMore, loadCatalogPage, page, totalPages]);
 
     const isRowIndexLocked = useCallback(
-      (_item: CartoonItem, index: number) => !isProUser && index >= FREE_LIMITS.CATEGORY_ITEMS,
+      (_item: CartoonItem, index: number) => !isProUser && index >= FREE_LIMITS.CARTOONS,
       [isProUser]
     );
 
@@ -499,7 +511,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
       (item: CartoonItem, locked: boolean) => {
         if (locked) {
           onRequireUpgrade?.(
-            `Unlock "${item.title}" and all 50,000+ Cartoons & Animated Movies with Neon Pro (Free plan includes the first ${FREE_LIMITS.CATEGORY_ITEMS} items per category).`
+            `Unlock "${item.title}" and all 50,000+ Cartoons & Animated Movies with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.CARTOONS} cartoons).`
           );
           return;
         }

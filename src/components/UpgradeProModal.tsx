@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   Check,
   CheckCircle2,
   Clock,
@@ -8,6 +9,7 @@ import {
   CreditCard,
   Crown,
   ExternalLink,
+  Film,
   Gift,
   Globe2,
   Info,
@@ -19,7 +21,9 @@ import {
   ShieldCheck,
   Sparkles,
   Tv,
+  Video,
   X,
+  Zap,
 } from 'lucide-react';
 import type { PaymentMethodType } from '../lib/firebase';
 import {
@@ -45,7 +49,12 @@ import {
   type ReceiptCodeStatus,
   type ReceiptWindowInfo,
 } from '../services/paymentReceiptCode';
-import { PRO_BASE_PRICE_LKR, PRO_REDEEM_CODE } from '../services/subscription';
+import {
+  AIRPAY_GATEWAY_CONFIG,
+  buildAirPayOrderDraft,
+  PRO_BASE_PRICE_LKR,
+  PRO_REDEEM_CODE,
+} from '../services/subscription';
 
 interface UpgradeProModalProps {
   isOpen: boolean;
@@ -55,6 +64,8 @@ interface UpgradeProModalProps {
   userDisplayName?: string;
   userEmail: string | null;
   isSignedIn: boolean;
+  isDevVipPreview?: boolean;
+  onToggleDevVipPreview?: () => void;
   onClose: () => void;
   onOpenAuth?: () => void;
   onCompleteActivation: (params: {
@@ -75,6 +86,8 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
   userDisplayName,
   userEmail,
   isSignedIn,
+  isDevVipPreview = false,
+  onToggleDevVipPreview,
   onClose,
   onOpenAuth,
   onCompleteActivation,
@@ -82,7 +95,8 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
   const [priceInfo, setPriceInfo] = useState<LocalizedProPrice>(() =>
     getInstantLocalizedProPrice(liveUsdRates)
   );
-  const [paymentTab, setPaymentTab] = useState<'whatsapp' | 'payhere'>('whatsapp');
+  const [paymentTab, setPaymentTab] = useState<'whatsapp' | 'payhere' | 'airpay'>('whatsapp');
+  const [airPayNotice, setAirPayNotice] = useState<string | null>(null);
   const [receiptEmailInput, setReceiptEmailInput] = useState(userEmail || '');
   const [phoneInput, setPhoneInput] = useState('');
 
@@ -120,6 +134,7 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
     setRedeemError(null);
     setPaymentError(null);
     setPaymentNotice(null);
+    setAirPayNotice(null);
     setCodeStatusNotice(null);
     setIsLaunchingPayHere(false);
     setIsActivatingPro(false);
@@ -451,7 +466,7 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
               <Crown className="h-3.5 w-3.5" />
-              Neon Pro · 30-Day Full Access
+              Rs. 500 Pro / VIP Package · 30 Days
             </div>
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-200">
               <Globe2 className="h-3 w-3" />
@@ -460,13 +475,14 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
           </div>
 
           <h2 className="mt-3 text-2xl font-black tracking-tight text-white">
-            Upgrade to Neon Pro
+            Rs. 500 Pro / VIP Package
           </h2>
           {reason ? (
             <p className="mt-1 text-xs font-medium text-cyan-200">{reason}</p>
           ) : (
             <p className="mt-1 text-xs text-slate-300">
-              Unlock all 215 countries, every country Live TV &amp; Radio station, Entertainment categories &amp; Movies.
+              Unlock full Movies, 50,000+ Cartoons, full Books with download &amp; translation, all
+              215 countries, Live TV &amp; Radio with an ad-free VIP experience.
             </p>
           )}
 
@@ -512,13 +528,15 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
         </div>
 
         <div className="max-h-[68vh] space-y-5 overflow-y-auto px-6 py-5">
-          {/* Pro Benefits */}
+          {/* Rs. 500 Pro / VIP Package Benefits */}
           <div className="grid grid-cols-2 gap-2 text-xs">
             {[
-              { icon: Globe2, label: 'All 215 World Clocks' },
-              { icon: Tv, label: 'All Country Live TV' },
-              { icon: Sparkles, label: 'All Entertainment Categories' },
-              { icon: CheckCircle2, label: 'All Radio & Ad-Free Movies' },
+              { icon: Film, label: 'Full Movies Library (Unlimited)' },
+              { icon: Video, label: '50,000+ Cartoons & Animated' },
+              { icon: BookOpen, label: 'Full Books + Download & Translate' },
+              { icon: Tv, label: 'All Country Live TV & Radio' },
+              { icon: Globe2, label: 'All 215 World Clocks & Tools' },
+              { icon: Sparkles, label: '100% Ad-Free VIP Experience' },
             ].map((item) => (
               <div
                 key={item.label}
@@ -532,7 +550,7 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
 
           {!isSignedIn && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/35 bg-sky-500/12 px-3.5 py-2.5 text-xs text-sky-100">
-              <span>Sign in to autofill your verified email and lock your 30-min receipt code in Firestore.</span>
+              <span>Sign in to autofill your verified email and sync your Firebase Pro / VIP status.</span>
               {onOpenAuth && (
                 <button
                   type="button"
@@ -549,30 +567,42 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
           )}
 
           {/* Payment Method Switcher */}
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-white/10 bg-slate-900/80 p-1">
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-white/10 bg-slate-900/80 p-1">
             <button
               type="button"
               onClick={() => setPaymentTab('whatsapp')}
-              className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition whitespace-nowrap ${
                 paymentTab === 'whatsapp'
                   ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/45 shadow-[0_0_16px_rgba(16,185,129,0.2)]'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <MessageCircle className="h-3.5 w-3.5" />
-              WhatsApp Payment
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>WhatsApp</span>
             </button>
             <button
               type="button"
               onClick={() => setPaymentTab('payhere')}
-              className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition whitespace-nowrap ${
                 paymentTab === 'payhere'
                   ? 'bg-cyan-500/20 text-cyan-200 ring-1 ring-cyan-400/45 shadow-[0_0_16px_rgba(34,211,238,0.2)]'
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              <CreditCard className="h-3.5 w-3.5" />
-              PayHere {PAYHERE_CONFIG.sandbox ? 'Sandbox' : 'Card'}
+              <CreditCard className="h-3.5 w-3.5 shrink-0" />
+              <span>PayHere</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaymentTab('airpay')}
+              className={`flex items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition whitespace-nowrap ${
+                paymentTab === 'airpay'
+                  ? 'bg-fuchsia-500/20 text-fuchsia-200 ring-1 ring-fuchsia-400/45 shadow-[0_0_16px_rgba(232,121,249,0.22)]'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5 shrink-0" />
+              <span>AirPay VIP</span>
             </button>
           </div>
 
@@ -750,7 +780,7 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
                 </div>
               </div>
             </div>
-          ) : (
+          ) : paymentTab === 'payhere' ? (
             /* PayHere Checkout Panel (preserved intact) */
             <div className="space-y-3.5 rounded-2xl border border-cyan-400/25 bg-slate-900/70 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -768,7 +798,7 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
               {/* Transparent Pass-Through Fee Breakdown */}
               <div className="space-y-1.5 rounded-xl border border-white/10 bg-slate-950/80 p-3 text-xs">
                 <div className="flex items-center justify-between text-slate-300">
-                  <span>Neon Pro Base Plan (30 Days)</span>
+                  <span>Rs. 500 Pro / VIP Base Plan (30 Days)</span>
                   <span className="font-mono font-semibold text-white">
                     LKR {pricing.baseLkr.toFixed(2)}
                     {!priceInfo.isSriLanka && (
@@ -853,7 +883,7 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
                   {isActivatingPro ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Activating Neon Pro...
+                      Activating Pro / VIP...
                     </>
                   ) : isLaunchingPayHere ? (
                     <>
@@ -885,6 +915,93 @@ export const UpgradeProModal: React.FC<UpgradeProModalProps> = ({
                 <Lock className="h-3 w-3" />
                 Secure PayHere Checkout · Instant Pro unlock &amp; receipt · No card data stored here
               </div>
+            </div>
+          ) : (
+            /* AirPay Payment Gateway Hook (Ready for Post-O/L Wiring) + Local Dev VIP Preview Toggle */
+            <div className="space-y-3.5 rounded-2xl border border-fuchsia-400/35 bg-slate-900/75 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-fuchsia-300" />
+                  <span className="text-xs font-bold uppercase tracking-wider text-white">
+                    AirPay Gateway · Rs. 500 VIP
+                  </span>
+                </div>
+                <span className="rounded-md border border-fuchsia-400/35 bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-fuchsia-200">
+                  {AIRPAY_GATEWAY_CONFIG.enabled ? 'LIVE' : 'POST-O/L HOOK READY'}
+                </span>
+              </div>
+
+              <div className="space-y-1.5 rounded-xl border border-white/10 bg-slate-950/85 p-3 text-xs">
+                <div className="flex items-center justify-between text-slate-300">
+                  <span>Package</span>
+                  <span className="font-semibold text-white">
+                    {AIRPAY_GATEWAY_CONFIG.packageTitle}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-slate-300">
+                  <span>Price &amp; Duration</span>
+                  <span className="font-mono font-bold text-cyan-300">
+                    Rs. {AIRPAY_GATEWAY_CONFIG.amountLkr} / {AIRPAY_GATEWAY_CONFIG.durationDays} Days
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-slate-400">
+                  <span>Firebase Pro Sync Hook</span>
+                  <span className="font-mono text-[11px] text-emerald-300">
+                    {isSignedIn ? `Ready (isPro · ${userUid?.slice(0, 8)}…)` : 'Sign in for cloud sync'}
+                  </span>
+                </div>
+              </div>
+
+              {airPayNotice && (
+                <div className="flex items-start gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-100">
+                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                  <span>{airPayNotice}</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const draft = buildAirPayOrderDraft({
+                    userUid,
+                    userEmail: effectiveEmail,
+                  });
+                  setAirPayNotice(
+                    `AirPay checkout draft prepared (${draft.orderId} · LKR ${draft.amountLkr}). Live AirPay merchant credentials & endpoint will be connected post-O/L in AIRPAY_GATEWAY_CONFIG — you can also use WhatsApp, PayHere, or a Redeem Code today.`
+                  );
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-500 via-purple-500 to-cyan-400 px-4 py-3 text-xs font-extrabold uppercase tracking-wider text-slate-950 shadow-[0_0_24px_rgba(232,121,249,0.4)] transition hover:brightness-110"
+              >
+                <Zap className="h-4 w-4" />
+                <span>Pay Rs. 500 via AirPay (Post-O/L Hook)</span>
+              </button>
+
+              {onToggleDevVipPreview && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/75 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-white">
+                      Local / Dev VIP Preview Toggle
+                    </p>
+                    <p className="text-[10px] text-slate-400">
+                      Test unlocked Movies, Cartoons &amp; Books locally before AirPay goes live
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onToggleDevVipPreview();
+                      onClose();
+                    }}
+                    className={`shrink-0 rounded-lg border px-3 py-1.5 text-[11px] font-bold transition ${
+                      isDevVipPreview
+                        ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30'
+                        : 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200 hover:bg-cyan-500/25'
+                    }`}
+                  >
+                    {isDevVipPreview ? 'Disable Dev VIP' : 'Enable Dev VIP'}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 

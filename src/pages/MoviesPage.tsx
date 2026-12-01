@@ -137,17 +137,29 @@ const MoviePosterCard: React.FC<PosterCardProps> = React.memo(
               </div>
             )}
 
-            {/* Subtle Pro Lock Badge */}
+            {/* Live-TV-Matched Neon Lock Overlay & Rs. 500 Pro / VIP Badge */}
             {isLocked && (
-              <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-slate-950/85 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_14px_rgba(232,121,249,0.35)]">
-                <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
-                Pro
-              </span>
+              <>
+                <div
+                  className="pointer-events-none absolute inset-0 z-[5] bg-slate-950/45 backdrop-blur-[1px]"
+                  aria-hidden="true"
+                />
+                <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/55 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_16px_rgba(232,121,249,0.4)]">
+                  <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
+                  Rs. 500 Pro
+                </span>
+              </>
             )}
 
-            {/* Hover Play Scrim */}
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-sky-500 text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.65)]">
+            {/* Hover Play / Unlock Scrim */}
+            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/25 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+              <span
+                className={`flex h-11 w-11 items-center justify-center rounded-full shadow-[0_0_24px_rgba(56,189,248,0.65)] ${
+                  isLocked
+                    ? 'border border-fuchsia-400/60 bg-slate-950/95 text-cyan-300 shadow-[0_0_24px_rgba(232,121,249,0.55)]'
+                    : 'bg-sky-500 text-slate-950'
+                }`}
+              >
                 {isLocked ? (
                   <Lock className="h-4.5 w-4.5" aria-hidden="true" />
                 ) : (
@@ -321,21 +333,21 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
       comedyAnimation: TmdbMovie[];
     }>({ classics: [], scifiHorror: [], comedyAnimation: [] });
 
-    // Free plan unlocks the first 4 movies independently in EACH category row
+    // Free plan unlocks the first 10 movies (index 0–9) in each Movies category/row
     const freeMovieCatalogKeys = useMemo(() => {
       const set = new Set<string>();
-      const addFirstFour = (list: TmdbMovie[]) => {
-        for (const m of list.slice(0, FREE_LIMITS.CATEGORY_ITEMS)) {
+      const addFirstTen = (list: TmdbMovie[]) => {
+        for (const m of list.slice(0, FREE_LIMITS.MOVIES)) {
           if (m.archiveId) set.add(`ia:${m.archiveId}`);
           set.add(`id:${m.id}`);
         }
       };
-      addFirstFour(builtInOpenMovies);
-      addFirstFour(archiveRows.classics);
-      addFirstFour(archiveRows.scifiHorror);
-      addFirstFour(archiveRows.comedyAnimation);
+      addFirstTen(builtInOpenMovies);
+      addFirstTen(archiveRows.classics);
+      addFirstTen(archiveRows.scifiHorror);
+      addFirstTen(archiveRows.comedyAnimation);
       for (const row of tmdbRows) {
-        addFirstFour(row.movies);
+        addFirstTen(row.movies);
       }
       return set;
     }, [builtInOpenMovies, archiveRows, tmdbRows]);
@@ -349,7 +361,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
     );
 
     const isRowIndexLocked = useCallback(
-      (_movie: TmdbMovie, index: number) => !isProUser && index >= FREE_LIMITS.CATEGORY_ITEMS,
+      (_movie: TmdbMovie, index: number) => !isProUser && index >= FREE_LIMITS.MOVIES,
       [isProUser]
     );
 
@@ -534,7 +546,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
       (item: PublicMovieItem, locked: boolean) => {
         if (locked) {
           onRequireUpgrade?.(
-            `Unlock "${item.title}" and the entire zero-key Public Cinema catalog with Neon Pro (Free plan includes the first ${FREE_LIMITS.CATEGORY_ITEMS} movies per category).`
+            `Unlock "${item.title}" and the full Movies library with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.MOVIES} movies).`
           );
           return;
         }
@@ -700,7 +712,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
       (movie: TmdbMovie, locked: boolean) => {
         if (locked) {
           onRequireUpgrade?.(
-            `Unlock "${movie.title}" and the entire ad-free Cinema & TMDB library with Neon Pro (Free plan includes the first ${FREE_LIMITS.CATEGORY_ITEMS} movies per category).`
+            `Unlock "${movie.title}" and the full ad-free Movies catalog with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.MOVIES} movies).`
           );
           return;
         }
@@ -1238,7 +1250,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
               <>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                   {publicMovies.map((item, idx) => {
-                    const locked = !isProUser && idx >= FREE_LIMITS.CATEGORY_ITEMS;
+                    const locked = !isProUser && idx >= FREE_LIMITS.MOVIES;
                     return (
                       <div key={item.id} className="group flex flex-col">
                         <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/[0.09] bg-[#081226] transition-transform duration-200 group-hover:scale-[1.03] group-hover:border-cyan-400/50">
@@ -1269,14 +1281,26 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
                             </div>
 
                             {locked && (
-                              <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">
-                                <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
-                                Pro
-                              </span>
+                              <>
+                                <div
+                                  className="pointer-events-none absolute inset-0 z-[5] bg-slate-950/45 backdrop-blur-[1px]"
+                                  aria-hidden="true"
+                                />
+                                <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/55 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_16px_rgba(232,121,249,0.4)]">
+                                  <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
+                                  Rs. 500 Pro
+                                </span>
+                              </>
                             )}
 
-                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.7)]">
+                            <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/25 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                              <span
+                                className={`flex h-11 w-11 items-center justify-center rounded-full ${
+                                  locked
+                                    ? 'border border-fuchsia-400/60 bg-slate-950/95 text-cyan-300 shadow-[0_0_24px_rgba(232,121,249,0.55)]'
+                                    : 'bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.7)]'
+                                }`}
+                              >
                                 {locked ? (
                                   <Lock className="h-4.5 w-4.5" aria-hidden="true" />
                                 ) : (
@@ -1611,8 +1635,8 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
                   </div>
 
                   <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2 sm:gap-4">
-                    {publicMovies.slice(0, 12).map((item, idx) => {
-                      const locked = !isProUser && idx >= FREE_LIMITS.CATEGORY_ITEMS;
+                    {publicMovies.slice(0, 14).map((item, idx) => {
+                      const locked = !isProUser && idx >= FREE_LIMITS.MOVIES;
                       return (
                         <div
                           key={`pub-row-${item.id}`}
@@ -1622,7 +1646,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
                             <button
                               type="button"
                               onClick={() => handleOpenPublicMovie(item, locked)}
-                              aria-label={`Play ${item.title} in modal`}
+                              aria-label={`Play ${item.title}`}
                               className="block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                             >
                               <img
@@ -1643,13 +1667,25 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
                                 </p>
                               </div>
                               {locked && (
-                                <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">
-                                  <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
-                                  Pro
-                                </span>
+                                <>
+                                  <div
+                                    className="pointer-events-none absolute inset-0 z-[5] bg-slate-950/45 backdrop-blur-[1px]"
+                                    aria-hidden="true"
+                                  />
+                                  <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/55 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200 shadow-[0_0_16px_rgba(232,121,249,0.4)]">
+                                    <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
+                                    Rs. 500 Pro
+                                  </span>
+                                </>
                               )}
-                              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-                                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.7)]">
+                              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/25 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                                <span
+                                  className={`flex h-11 w-11 items-center justify-center rounded-full ${
+                                    locked
+                                      ? 'border border-fuchsia-400/60 bg-slate-950/95 text-cyan-300 shadow-[0_0_24px_rgba(232,121,249,0.55)]'
+                                      : 'bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.7)]'
+                                  }`}
+                                >
                                   {locked ? (
                                     <Lock className="h-4.5 w-4.5" aria-hidden="true" />
                                   ) : (
