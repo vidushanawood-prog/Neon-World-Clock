@@ -29,6 +29,7 @@ import {
   Tv,
   UserCheck,
   UserPlus,
+  Video,
   X,
 } from 'lucide-react';
 import { CONTINENTS, COUNTRIES, DEFAULT_PINNED_ISOS, type Country } from './data/countries';
@@ -107,6 +108,7 @@ import { MoviesPage, type MovieNavigationTarget } from './pages/MoviesPage';
 import { MovieDetailPage } from './pages/MovieDetailPage';
 import { AccountPage } from './pages/AccountPage';
 import { PresentationDeckPage } from './pages/PresentationDeckPage';
+import { CartoonsPage } from './pages/CartoonsPage';
 import { getLiveTvChannelForCountry } from './data/liveTvChannels';
 import { useMovieWatchlist } from './services/movieWatchlist';
 import type { TmdbMovie } from './services/tmdb';
@@ -920,6 +922,7 @@ export default function App() {
       route.page === 'entertainment-live' ||
       route.page === 'movies' ||
       route.page === 'movie-detail' ||
+      route.page === 'cartoons' ||
       route.page === 'presentation'
     ) {
       if (
@@ -1651,6 +1654,18 @@ export default function App() {
           onToggleWatchlist={handleToggleMovieWatchlist}
           onBackToMovies={handleBackToMovies}
           onOpenMovie={handleOpenMovieDetail}
+        />
+      );
+    }
+
+    // 1G-2. Dedicated Full-Screen Cartoons Hub (#/cartoons)
+    if (route.page === 'cartoons') {
+      return renderDedicatedSubPage(
+        'Cartoons Hub',
+        '50,000+ classic cartoons, animated movies, Scooby-Doo & YouTube feeds',
+        <CartoonsPage
+          isProUser={isProUser}
+          onRequireUpgrade={openUpgradeModal}
         />
       );
     }
@@ -2608,6 +2623,27 @@ export default function App() {
               type="button"
               onClick={() => {
                 anthemController.stopAnthem();
+                handleMenuNavigate({ page: 'cartoons' });
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
+                route.page === 'cartoons'
+                  ? 'border-fuchsia-400/60 bg-fuchsia-500/20 text-white'
+                  : 'border-white/[0.07] bg-white/[0.03] text-slate-200 hover:border-fuchsia-400/40 hover:bg-white/[0.07]'
+              }`}
+            >
+              <Video className="h-4 w-4 shrink-0 text-fuchsia-300" aria-hidden="true" />
+              <div className="min-w-0">
+                <p>Cartoons</p>
+                <p className="truncate text-[11px] font-normal text-slate-400">
+                  50,000+ animated movies, classic cartoons &amp; YouTube channels
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                anthemController.stopAnthem();
                 handleMenuNavigate({ page: 'presentation' });
               }}
               className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left text-sm font-semibold transition-colors ${
@@ -2985,6 +3021,7 @@ export default function App() {
           route.page === 'entertainment-live' ||
           route.page === 'movies' ||
           route.page === 'movie-detail' ||
+          route.page === 'cartoons' ||
           route.page === 'presentation'
         }
       />

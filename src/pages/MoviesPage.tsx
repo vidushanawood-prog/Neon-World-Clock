@@ -5,7 +5,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Cloud,
+  ExternalLink,
   Film,
+  Globe,
   Lock,
   Play,
   Plus,
@@ -39,6 +41,18 @@ import {
 } from '../services/archiveMovies';
 import { watchlistItemToTmdbMovie, type WatchlistItem } from '../services/movieWatchlist';
 import { FREE_LIMITS } from '../services/subscription';
+import {
+  CURATED_PUBLIC_MOVIES,
+  fetchPublicMoviesCatalog,
+  PUBLIC_MOVIE_CATEGORIES,
+  publicMovieToPlayerMedia,
+  type PublicMovieCategoryId,
+  type PublicMovieItem,
+} from '../services/publicMoviesCatalog';
+import {
+  EmbedPlayerModal,
+  type EmbedPlayerMedia,
+} from '../components/EmbedPlayerModal';
 
 export interface MovieNavigationTarget {
   id?: number;
@@ -369,6 +383,17 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
     const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
     const [gridError, setGridError] = useState<string | null>(null);
 
+    // Zero-API-Key Public Movies Catalog (Internet Archive + iTunes Search + YTS + Curated Classics)
+    const [publicCategory, setPublicCategory] = useState<PublicMovieCategoryId>('all');
+    const [publicMovies, setPublicMovies] = useState<PublicMovieItem[]>(CURATED_PUBLIC_MOVIES);
+    const [publicPage, setPublicPage] = useState<number>(1);
+    const [publicTotalPages, setPublicTotalPages] = useState<number>(50);
+    const [publicTotalFound, setPublicTotalFound] = useState<number>(CURATED_PUBLIC_MOVIES.length);
+    const [publicSourcesUsed, setPublicSourcesUsed] = useState<string[]>(['Classic Archive']);
+    const [isLoadingPublic, setIsLoadingPublic] = useState<boolean>(false);
+    const [isLoadingMorePublic, setIsLoadingMorePublic] = useState<boolean>(false);
+    const [activeModalMedia, setActiveModalMedia] = useState<EmbedPlayerMedia | null>(null);
+
     // 300ms Debounced Live Search
     useEffect(() => {
       const timer = window.setTimeout(() => {
@@ -447,14 +472,79 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
     const effectiveGenre = selectedGenre || activeTabConfig.genreParam || '';
     const isMyListMode = activeCategoryId === 'my-list' && !debouncedQuery;
     const isFreeFullMode = activeCategoryId === 'free-full' && !debouncedQuery;
+    const isPublicCatalogMode = activeCategoryId === 'public-catalog';
     const isFilteredGridMode =
       !isMyListMode &&
       !isFreeFullMode &&
+      !isPublicCatalogMode &&
       (Boolean(debouncedQuery) ||
         Boolean(effectiveGenre) ||
         Boolean(selectedYear) ||
         minRating > 0 ||
         sortBy !== 'popularity.desc');
+
+    // Dynamically load zero-API-key Public Movies Catalog (Internet Archive + iTunes + YTS + Curated)
+    const loadPublicCatalog = useCallback(
+      async (targetPage: number, mode: 'replace' | 'append', signal?: AbortSignal) => {
+        if (mode === 'replace') {
+          setIsLoadingPublic(true);
+        } else {
+          setIsLoadingMorePublic(true);
+        }
+        try {
+          const res = await fetchPublicMoviesCatalog({
+            category: publicCategory,
+            query: isPublicCatalogMode ? debouncedQuery : '',
+            page: targetPage,
+            rows: 24,
+            signal,
+          });
+          if (signal?.aborted) return;
+          setPublicPage(res.page);
+          setPublicTotalPages(res.totalPages);
+          setPublicTotalFound(res.totalFound);
+          setPublicSourcesUsed(res.sourcesUsed);
+          if (mode === 'append') {
+            setPublicMovies((prev) => {
+              const seen = new Set(prev.map((m) => m.id));
+              return [...prev, ...res.items.filter((m) => !seen.has(m.id))];
+            });
+          } else {
+            setPublicMovies(res.items);
+          }
+        } catch {
+          if (!signal?.aborted && mode === 'replace' && publicMovies.length === 0) {
+            setPublicMovies(CURATED_PUBLIC_MOVIES);
+          }
+        } finally {
+          if (!signal?.aborted) {
+            setIsLoadingPublic(false);
+            setIsLoadingMorePublic(false);
+          }
+        }
+      },
+      [debouncedQuery, isPublicCatalogMode, publicCategory, publicMovies.length]
+    );
+
+    useEffect(() => {
+      const controller = new AbortController();
+      void loadPublicCatalog(1, 'replace', controller.signal);
+      return () => controller.abort();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [publicCategory, isPublicCatalogMode, debouncedQuery]);
+
+    const handleOpenPublicMovie = useCallback(
+      (item: PublicMovieItem, locked: boolean) => {
+        if (locked) {
+          onRequireUpgrade?.(
+            `Unlock "${item.title}" and the entire zero-key Public Cinema catalog with Neon Pro (Free plan includes the first ${FREE_LIMITS.CATEGORY_ITEMS} movies per category).`
+          );
+          return;
+        }
+        setActiveModalMedia(publicMovieToPlayerMedia(item));
+      },
+      [onRequireUpgrade]
+    );
 
     // Filter Free Full Movies locally when the "Free Full Movies" tab is active
     const filteredFreeFullMovies = useMemo(() => {
@@ -654,7 +744,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
     return (
       <div className="space-y-8">
         {/* 1. Featured Ad-Free Cinema Hero Banner */}
-        {!isFilteredGridMode && !isMyListMode && !isFreeFullMode && featuredMovie && (
+        {!isFilteredGridMode && !isMyListMode && !isFreeFullMode && !isPublicCatalogMode && featuredMovie && (
           <section
             aria-label="Featured Movie"
             className="relative overflow-hidden rounded-3xl border border-sky-400/25 bg-[#060d1f] shadow-[0_24px_64px_-24px_rgba(14,165,233,0.35)]"
@@ -892,6 +982,24 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
             aria-label="Movie categories"
             className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
           >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isPublicCatalogMode}
+              onClick={() => handleSelectCategoryTab('public-catalog')}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                isPublicCatalogMode
+                  ? 'bg-gradient-to-r from-cyan-400 to-fuchsia-400 text-slate-950 shadow-[0_0_18px_-6px_rgba(34,211,238,0.85)]'
+                  : 'border border-cyan-400/35 bg-cyan-500/10 text-cyan-200 hover:border-cyan-300/60 hover:text-white'
+              }`}
+            >
+              <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Public Cinema (No Key)</span>
+              <span className="tabular-nums opacity-80">
+                · {publicTotalFound.toLocaleString()}
+              </span>
+            </button>
+
             {MOVIE_CATEGORY_TABS.map((tab) => {
               const isActive = activeCategoryId === tab.id && !debouncedQuery && !selectedGenre;
               return (
@@ -992,7 +1100,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
               <option value="primary_release_date.desc">Sort: Release Date</option>
             </select>
 
-            {(isFilteredGridMode || isMyListMode || isFreeFullMode) && (
+            {(isFilteredGridMode || isMyListMode || isFreeFullMode || isPublicCatalogMode) && (
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -1005,8 +1113,189 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
           </div>
         </section>
 
-        {/* 3. Main Content: My List, Free Full Movies Grid, Search/Filtered Grid, OR Netflix-Style Rows */}
-        {isMyListMode ? (
+        {/* 3. Main Content: Public Cinema (No-Key), My List, Free Full Movies Grid, Search/Filtered Grid, OR Netflix-Style Rows */}
+        {isPublicCatalogMode ? (
+          <section aria-label="Public Cinema No-Key Catalog" className="space-y-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-white">
+                  Public Cinema Catalog · Zero API Key Required
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Live paginated movies from {publicSourcesUsed.join(' · ')} — plays inside our
+                  responsive in-app player modal with Open in New Tab fallback
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-cyan-300 tabular-nums">
+                {publicTotalFound.toLocaleString()} titles · Page {publicPage} of{' '}
+                {publicTotalPages}
+              </span>
+            </div>
+
+            {/* Public Cinema Sub-Category Filter Row */}
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+              {PUBLIC_MOVIE_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setPublicCategory(cat.id)}
+                  className={`inline-flex h-9 shrink-0 items-center rounded-xl px-3.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                    publicCategory === cat.id
+                      ? 'bg-cyan-400 text-slate-950'
+                      : 'border border-white/12 bg-slate-950/75 text-slate-300 hover:border-cyan-400/45 hover:text-white'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            {isLoadingPublic && publicMovies.length === 0 ? (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <div key={i} className="space-y-2">
+                    <div className="aspect-[2/3] w-full animate-pulse rounded-2xl bg-white/[0.06]" />
+                    <div className="h-3.5 w-3/4 animate-pulse rounded bg-white/[0.06]" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                  {publicMovies.map((item, idx) => {
+                    const locked = !isProUser && idx >= FREE_LIMITS.CATEGORY_ITEMS;
+                    return (
+                      <div key={item.id} className="group flex flex-col">
+                        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/[0.09] bg-[#081226] transition-transform duration-200 group-hover:scale-[1.03] group-hover:border-cyan-400/50">
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPublicMovie(item, locked)}
+                            aria-label={`Play ${item.title}`}
+                            className="block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                          >
+                            {item.posterUrl ? (
+                              <img
+                                src={item.posterUrl}
+                                alt={item.title}
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                }}
+                                className="absolute inset-0 h-full w-full object-cover"
+                              />
+                            ) : null}
+                            <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#0d1c3a] via-[#071022] to-[#040814] p-4 text-center">
+                              <Film className="h-8 w-8 text-cyan-400/60" aria-hidden="true" />
+                              <p className="mt-2 line-clamp-3 text-xs font-semibold text-slate-200">
+                                {item.title}
+                              </p>
+                            </div>
+
+                            {locked && (
+                              <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">
+                                <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
+                                Pro
+                              </span>
+                            )}
+
+                            <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.7)]">
+                                {locked ? (
+                                  <Lock className="h-4.5 w-4.5" aria-hidden="true" />
+                                ) : (
+                                  <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
+                                )}
+                              </span>
+                            </div>
+                          </button>
+
+                          {!locked && (
+                            <a
+                              href={item.externalUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              aria-label={`Open ${item.title} in new tab`}
+                              title="Open in New Tab"
+                              className="absolute top-2.5 right-2.5 z-10 flex h-8 w-8 items-center justify-center rounded-xl border border-white/20 bg-[#050b18]/85 text-white transition-colors hover:border-cyan-400 hover:bg-cyan-400 hover:text-slate-950"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </a>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPublicMovie(item, locked)}
+                          className="mt-2.5 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                        >
+                          <p className="truncate text-xs font-semibold text-white group-hover:text-cyan-300 sm:text-[13px]">
+                            {item.title}
+                          </p>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400 tabular-nums">
+                            <span className="truncate font-semibold text-cyan-300">
+                              {item.source}
+                            </span>
+                            {item.year && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{item.year}</span>
+                              </>
+                            )}
+                          </div>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={publicPage <= 1 || isLoadingPublic}
+                      onClick={() => void loadPublicCatalog(publicPage - 1, 'replace')}
+                      className="inline-flex h-9 items-center gap-1 rounded-xl border border-white/12 bg-white/[0.05] px-3 text-xs font-semibold text-slate-200 hover:border-cyan-400/50 disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                      <span>Prev</span>
+                    </button>
+                    <span className="text-xs text-slate-400 tabular-nums">
+                      Page {publicPage} / {publicTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={publicPage >= publicTotalPages || isLoadingPublic}
+                      onClick={() => void loadPublicCatalog(publicPage + 1, 'replace')}
+                      className="inline-flex h-9 items-center gap-1 rounded-xl border border-white/12 bg-white/[0.05] px-3 text-xs font-semibold text-slate-200 hover:border-cyan-400/50 disabled:opacity-40"
+                    >
+                      <span>Next</span>
+                      <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  {publicPage < publicTotalPages && (
+                    <button
+                      type="button"
+                      disabled={isLoadingMorePublic}
+                      onClick={() => void loadPublicCatalog(publicPage + 1, 'append')}
+                      className="inline-flex h-9 items-center gap-2 rounded-xl bg-cyan-400 px-5 text-xs font-bold text-slate-950 hover:bg-cyan-300 disabled:opacity-60"
+                    >
+                      {isLoadingMorePublic && (
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isLoadingMorePublic ? 'Loading more…' : 'Load More Public Movies'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        ) : isMyListMode ? (
           <section aria-label="My List" className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -1225,6 +1514,94 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
                   />
                 )}
 
+                {/* Instant In-App Modal Public Cinema Strip (Zero API Key — Internet Archive, iTunes & YTS) */}
+                <section aria-label="Public Cinema Quick Play" className="space-y-3">
+                  <div className="flex flex-wrap items-end justify-between gap-2">
+                    <div>
+                      <h2 className="text-base font-bold tracking-tight text-white sm:text-lg">
+                        Public Cinema · Zero-Key In-App Player
+                      </h2>
+                      <p className="text-xs text-slate-400">
+                        Play public-domain classics &amp; open feeds right inside the responsive
+                        modal with Open in New Tab fallback
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectCategoryTab('public-catalog')}
+                      className="text-xs font-semibold text-cyan-300 transition-colors hover:text-white"
+                    >
+                      Browse all {publicTotalFound.toLocaleString()}+ titles →
+                    </button>
+                  </div>
+
+                  <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2 sm:gap-4">
+                    {publicMovies.slice(0, 12).map((item, idx) => {
+                      const locked = !isProUser && idx >= FREE_LIMITS.CATEGORY_ITEMS;
+                      return (
+                        <div
+                          key={`pub-row-${item.id}`}
+                          className="group flex w-[146px] shrink-0 flex-col sm:w-[168px] md:w-[184px]"
+                        >
+                          <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-cyan-400/20 bg-[#081226] transition-transform duration-200 group-hover:scale-[1.03] group-hover:border-cyan-400/55">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPublicMovie(item, locked)}
+                              aria-label={`Play ${item.title} in modal`}
+                              className="block h-full w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                            >
+                              <img
+                                src={item.posterUrl}
+                                alt={item.title}
+                                loading="lazy"
+                                decoding="async"
+                                referrerPolicy="no-referrer"
+                                onError={(e) => {
+                                  (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                }}
+                                className="absolute inset-0 h-full w-full object-cover"
+                              />
+                              <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#0e1f40] via-[#071022] to-[#040814] p-3 text-center">
+                                <Film className="h-7 w-7 text-cyan-400/60" aria-hidden="true" />
+                                <p className="mt-2 line-clamp-3 text-xs font-semibold text-slate-200">
+                                  {item.title}
+                                </p>
+                              </div>
+                              {locked && (
+                                <span className="pointer-events-none absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 rounded-lg border border-fuchsia-400/50 bg-slate-950/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-fuchsia-200">
+                                  <Lock className="h-2.5 w-2.5 text-cyan-300" aria-hidden="true" />
+                                  Pro
+                                </span>
+                              )}
+                              <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-[#040814]/85 via-[#040814]/20 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-400 text-slate-950 shadow-[0_0_24px_rgba(34,211,238,0.7)]">
+                                  {locked ? (
+                                    <Lock className="h-4.5 w-4.5" aria-hidden="true" />
+                                  ) : (
+                                    <Play className="ml-0.5 h-5 w-5 fill-current" aria-hidden="true" />
+                                  )}
+                                </span>
+                              </div>
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPublicMovie(item, locked)}
+                            className="mt-2 text-left"
+                          >
+                            <p className="truncate text-xs font-semibold text-white group-hover:text-cyan-300 sm:text-[13px]">
+                              {item.title}
+                            </p>
+                            <p className="mt-0.5 truncate text-[11px] text-slate-400 tabular-nums">
+                              {item.year || 'Classic'} · {item.source}
+                            </p>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+
                 {/* Verified Direct MP4/HLS Ad-Free Catalog */}
                 <HorizontalMovieRow
                   title="Free Full Movies · Direct HD"
@@ -1304,6 +1681,12 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
             )}
           </div>
         )}
+
+        {/* Responsive In-App Video Player Modal with Open in New Tab Fallback */}
+        <EmbedPlayerModal
+          media={activeModalMedia}
+          onClose={() => setActiveModalMedia(null)}
+        />
       </div>
     );
   }
