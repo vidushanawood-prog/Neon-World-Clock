@@ -102,10 +102,24 @@ export const LiveTvPage: React.FC<LiveTvPageProps> = ({
   const [channelCategoryFilter, setChannelCategoryFilter] = useState<string>('All');
   const [channelSearchQuery, setChannelSearchQuery] = useState<string>('');
 
-  // Rule 2 check: For Free users inside a country's Live TV section, ONLY News channels play for free
+  // Compute the first FREE_LIMITS.LIVE_TV (5) free channels per category (and for 'All')
+  const freeChannelIdsForActiveCategory = useMemo(() => {
+    const inActiveCategory = countryChannels.filter((item) => {
+      if (channelCategoryFilter === 'News') {
+        return isCountryLiveTvNewsChannel(item);
+      }
+      if (channelCategoryFilter !== 'All') {
+        return (item.category || 'General').toLowerCase() === channelCategoryFilter.toLowerCase();
+      }
+      return true;
+    });
+    return new Set(inActiveCategory.slice(0, FREE_LIMITS.LIVE_TV).map((ch) => ch.id));
+  }, [countryChannels, channelCategoryFilter]);
+
+  // Free Plan gating: first 5 items (indices 0–4) free per category; index 5+ locked
   const isTvItemLocked = useCallback(
-    (item: CountryTvChannelItem) => !isProUser && !isCountryLiveTvNewsChannel(item),
-    [isProUser]
+    (item: CountryTvChannelItem) => !isProUser && !freeChannelIdsForActiveCategory.has(item.id),
+    [isProUser, freeChannelIdsForActiveCategory]
   );
 
   useEffect(() => {
@@ -135,20 +149,30 @@ export const LiveTvPage: React.FC<LiveTvPageProps> = ({
     [countryChannels, selectedChannelId, primaryCuratedChannel]
   );
 
-  // If downgraded to Free while watching a non-News channel, automatically switch back to a News channel
+  // If downgraded to Free while watching a locked channel (index 5+), snap back to an unlocked channel
   useEffect(() => {
-    if (isTvItemLocked(channel)) {
-      const firstFreeNews =
-        countryChannels.find((ch) => isCountryLiveTvNewsChannel(ch)) || primaryCuratedChannel;
-      setSelectedChannelId(firstFreeNews.id);
+    if (!isProUser && countryChannels.length > 0 && isTvItemLocked(channel)) {
+      const firstFree =
+        countryChannels.find((ch) => freeChannelIdsForActiveCategory.has(ch.id)) ||
+        primaryCuratedChannel;
+      if (firstFree.id !== channel.id) {
+        setSelectedChannelId(firstFree.id);
+      }
     }
-  }, [isTvItemLocked, channel, countryChannels, primaryCuratedChannel]);
+  }, [
+    isProUser,
+    isTvItemLocked,
+    channel,
+    countryChannels,
+    freeChannelIdsForActiveCategory,
+    primaryCuratedChannel,
+  ]);
 
   const handleSelectCountryChannel = useCallback(
     (item: CountryTvChannelItem) => {
       if (isTvItemLocked(item)) {
         onRequireUpgrade?.(
-          `Unlock "${item.channelName}" and all non-News ${selectedCountry.name} Live TV channels with Neon Pro (Free plan includes ${selectedCountry.name} News channels only).`
+          `Unlock "${item.channelName}" and all ${selectedCountry.name} Live TV channels with Neon Pro (Free plan includes the first ${FREE_LIMITS.LIVE_TV} channels per category).`
         );
         return;
       }
@@ -206,11 +230,6 @@ export const LiveTvPage: React.FC<LiveTvPageProps> = ({
       );
     });
   }, [countryChannels, channelCategoryFilter, channelSearchQuery]);
-
-  const newsChannelsCount = useMemo(
-    () => countryChannels.filter((item) => isCountryLiveTvNewsChannel(item)).length,
-    [countryChannels]
-  );
 
   const localClock = useMemo(
     () => formatClockForZone(displayDate, selectedCountry.timezone, is24Hour),
@@ -1080,7 +1099,7 @@ export const LiveTvPage: React.FC<LiveTvPageProps> = ({
         </span>
       </section>
 
-      {/* 3B. Selected Country Live TV Channel List (Free = News channels only, Pro = All channels) */}
+      {/* 3B. Selected Country Live TV Channel List (Free = First 5 per category, Pro = All channels) */}
       <section
         aria-label={`${selectedCountry.name} Live TV channels`}
         className="space-y-4 rounded-3xl border border-sky-400/20 bg-[#071022]/90 p-5 sm:p-6"
@@ -1097,7 +1116,7 @@ export const LiveTvPage: React.FC<LiveTvPageProps> = ({
             <p className="mt-0.5 text-xs text-slate-400">
               {isProUser
                 ? `Pro Plan: All ${countryChannels.length} ${selectedCountry.name} channels unlocked`
-                : `Free Plan: ${newsChannelsCount} News ${newsChannelsCount === 1 ? 'channel' : 'channels'} unlocked · Upgrade to Neon Pro for all other TV channels`}
+                : `Free Plan: First ${FREE_LIMITS.LIVE_TV} channels unlocked per category · Upgrade to Neon Pro for all ${selectedCountry.name} channels`}
             </p>
           </div>
 
@@ -1142,7 +1161,7 @@ export const LiveTvPage: React.FC<LiveTvPageProps> = ({
                       : 'border border-white/10 bg-white/[0.04] text-slate-300 hover:border-sky-400/40 hover:text-white'
                   }`}
                 >
-                  {cat === 'News' && !isProUser ? 'News (Free)' : cat}
+                  {cat}
                 </button>
               );
             })}

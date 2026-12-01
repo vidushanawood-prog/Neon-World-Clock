@@ -333,21 +333,21 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
       comedyAnimation: TmdbMovie[];
     }>({ classics: [], scifiHorror: [], comedyAnimation: [] });
 
-    // Free plan unlocks the first 10 movies (index 0–9) in each Movies category/row
+    // Free plan unlocks the first 5 movies (indices 0–4) in each Movies category/row
     const freeMovieCatalogKeys = useMemo(() => {
       const set = new Set<string>();
-      const addFirstTen = (list: TmdbMovie[]) => {
+      const addFirstInCategory = (list: TmdbMovie[]) => {
         for (const m of list.slice(0, FREE_LIMITS.MOVIES)) {
           if (m.archiveId) set.add(`ia:${m.archiveId}`);
           set.add(`id:${m.id}`);
         }
       };
-      addFirstTen(builtInOpenMovies);
-      addFirstTen(archiveRows.classics);
-      addFirstTen(archiveRows.scifiHorror);
-      addFirstTen(archiveRows.comedyAnimation);
+      addFirstInCategory(builtInOpenMovies);
+      addFirstInCategory(archiveRows.classics);
+      addFirstInCategory(archiveRows.scifiHorror);
+      addFirstInCategory(archiveRows.comedyAnimation);
       for (const row of tmdbRows) {
-        addFirstTen(row.movies);
+        addFirstInCategory(row.movies);
       }
       return set;
     }, [builtInOpenMovies, archiveRows, tmdbRows]);
@@ -546,7 +546,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
       (item: PublicMovieItem, locked: boolean) => {
         if (locked) {
           onRequireUpgrade?.(
-            `Unlock "${item.title}" and the full Movies library with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.MOVIES} movies).`
+            `Unlock "${item.title}" and the full Movies library with the Rs. 500 Pro / VIP Package (Free plan includes the first ${FREE_LIMITS.MOVIES} movies per category).`
           );
           return;
         }
@@ -712,7 +712,7 @@ export const MoviesPage: React.FC<MoviesPageProps> = React.memo(
       (movie: TmdbMovie, locked: boolean) => {
         if (locked) {
           onRequireUpgrade?.(
-            `Unlock "${movie.title}" and the full ad-free Movies catalog with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.MOVIES} movies).`
+            `Unlock "${movie.title}" and the full Movies catalog with the Rs. 500 Pro / VIP Package (Free plan includes the first ${FREE_LIMITS.MOVIES} movies per category).`
           );
           return;
         }

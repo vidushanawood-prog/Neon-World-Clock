@@ -8,7 +8,13 @@ import {
   type Timestamp,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  db,
+  handleFirestoreError,
+  isVerifiedBootstrappedAdmin,
+  OperationType,
+} from '../lib/firebase';
 
 export const RECEIPT_CODE_WINDOW_MS = 30 * 60 * 1000; // 30 minutes
 export const WHATSAPP_PAYMENT_PHONE = '94784374948';
@@ -329,6 +335,14 @@ export function subscribeToAllReceiptCodes(
   onError?: (err: Error) => void
 ): Unsubscribe {
   if (!db) return () => {};
+  if (!isVerifiedBootstrappedAdmin()) {
+    onError?.(
+      new Error(
+        `Firestore Admin access is restricted to verified owner account (${BOOTSTRAPPED_ADMIN_EMAIL}).`
+      )
+    );
+    return () => {};
+  }
   const colRef = collection(db, 'paymentReceiptCodes');
   return onSnapshot(
     colRef,

@@ -66,6 +66,16 @@ export interface FirestoreUserProfile {
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'vidushanawood@gmail.com';
 export const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
+export function isVerifiedBootstrappedAdmin(user?: User | null): boolean {
+  const activeUser = user !== undefined ? user : auth?.currentUser ?? null;
+  return Boolean(
+    activeUser &&
+      activeUser.emailVerified &&
+      typeof activeUser.email === 'string' &&
+      activeUser.email.trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
+  );
+}
+
 export function normalizeUserProfile(raw: Partial<FirestoreUserProfile>, fallbackUid?: string): FirestoreUserProfile {
   return {
     uid: raw.uid || fallbackUid || '',
@@ -401,6 +411,14 @@ export function subscribeToAllUsers(
   onError?: (err: Error) => void
 ): Unsubscribe {
   if (!db) {
+    return () => {};
+  }
+  if (!isVerifiedBootstrappedAdmin()) {
+    onError?.(
+      new Error(
+        `Firestore Admin access is restricted to verified owner account (${BOOTSTRAPPED_ADMIN_EMAIL}).`
+      )
+    );
     return () => {};
   }
   const usersCol = collection(db, 'users');

@@ -50,6 +50,7 @@ export interface TmdbVideo {
 }
 
 export interface TmdbMovieDetails extends TmdbMovie {
+  imdb_id?: string | null;
   tagline: string;
   runtime: number | null;
   status: string;

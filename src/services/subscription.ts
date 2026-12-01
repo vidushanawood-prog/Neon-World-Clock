@@ -2,13 +2,13 @@ import type { ActivationMethod, FirestoreUserProfile, PaymentMethodType } from '
 
 export const FREE_LIMITS = {
   COUNTRIES: 100,
-  LIVE_TV: 4,
-  LIVE_RADIO: 4,
-  ENTERTAINMENT: 4,
-  MOVIES: 10,
+  LIVE_TV: 5,
+  LIVE_RADIO: 5,
+  ENTERTAINMENT: 5,
+  MOVIES: 5,
   CARTOONS: 10,
-  BOOKS: 10,
-  CATEGORY_ITEMS: 4,
+  BOOKS: 5,
+  CATEGORY_ITEMS: 5,
 } as const;
 
 /**

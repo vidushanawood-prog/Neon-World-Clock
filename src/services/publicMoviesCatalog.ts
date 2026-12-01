@@ -24,6 +24,7 @@ export interface PublicMovieItem {
   alternateEmbedUrl?: string;
   alternateLabel?: string;
   archiveId?: string;
+  imdbId?: string;
 }
 
 export interface PublicMoviesPageResult {
@@ -59,6 +60,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-night_of_the_living_dead',
     archiveId: 'night_of_the_living_dead',
+    imdbId: 'tt0063350',
     title: 'Night of the Living Dead',
     year: '1968',
     category: 'Sci-Fi & Horror',
@@ -74,6 +76,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-Charade1963',
     archiveId: 'Charade1963',
+    imdbId: 'tt0056923',
     title: 'Charade',
     year: '1963',
     category: 'Film Noir & Mystery',
@@ -89,6 +92,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-his_girl_friday',
     archiveId: 'his_girl_friday',
+    imdbId: 'tt0032599',
     title: 'His Girl Friday',
     year: '1940',
     category: 'Comedy & Classics',
@@ -104,6 +108,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-house_on_haunted_hill_ipod',
     archiveId: 'house_on_haunted_hill_ipod',
+    imdbId: 'tt0051744',
     title: 'House on Haunted Hill',
     year: '1959',
     category: 'Sci-Fi & Horror',
@@ -119,6 +124,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-TheGeneral1926',
     archiveId: 'TheGeneral1926',
+    imdbId: 'tt0017925',
     title: 'The General',
     year: '1926',
     category: 'Action & Adventure',
@@ -134,6 +140,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-metropolis_202511',
     archiveId: 'metropolis_202511',
+    imdbId: 'tt0017136',
     title: 'Metropolis',
     year: '1927',
     category: 'Sci-Fi & Horror',
@@ -149,6 +156,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-nosferatu_1922',
     archiveId: 'nosferatu_1922',
+    imdbId: 'tt0013442',
     title: 'Nosferatu: A Symphony of Horror',
     year: '1922',
     category: 'Sci-Fi & Horror',
@@ -164,6 +172,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-CarnivalofSouls',
     archiveId: 'CarnivalofSouls',
+    imdbId: 'tt0055830',
     title: 'Carnival of Souls',
     year: '1962',
     category: 'Sci-Fi & Horror',
@@ -179,6 +188,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-doa-1950_202506',
     archiveId: 'doa-1950_202506',
+    imdbId: 'tt0042369',
     title: 'D.O.A.',
     year: '1950',
     category: 'Film Noir & Mystery',
@@ -194,6 +204,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-ThePhantomoftheOpera',
     archiveId: 'ThePhantomoftheOpera',
+    imdbId: 'tt0016220',
     title: 'The Phantom of the Opera',
     year: '1925',
     category: 'Sci-Fi & Horror',
@@ -209,6 +220,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-The_Little_Shop_of_Horrors.mpeg',
     archiveId: 'The_Little_Shop_of_Horrors.mpeg',
+    imdbId: 'tt0054033',
     title: 'The Little Shop of Horrors',
     year: '1960',
     category: 'Comedy & Classics',
@@ -224,6 +236,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-tearsofsteelblendervfxopenmovie800p',
     archiveId: 'tearsofsteelblendervfxopenmovie800p',
+    imdbId: 'tt2285752',
     title: 'Tears of Steel',
     year: '2012',
     category: 'Action & Adventure',
@@ -239,6 +252,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-TheFastandtheFuriousJohnIreland1954goofyrip',
     archiveId: 'TheFastandtheFuriousJohnIreland1954goofyrip',
+    imdbId: 'tt0046969',
     title: 'The Fast and the Furious (1955)',
     year: '1955',
     category: 'Action & Adventure',
@@ -254,6 +268,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-the_39_steps_1935',
     archiveId: 'the_39_steps_1935',
+    imdbId: 'tt0026029',
     title: 'The 39 Steps',
     year: '1935',
     category: 'Film Noir & Mystery',
@@ -269,6 +284,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-Plan_9_from_Outer_Space_1959',
     archiveId: 'Plan_9_from_Outer_Space_1959',
+    imdbId: 'tt0052077',
     title: 'Plan 9 from Outer Space',
     year: '1959',
     category: 'Sci-Fi & Horror',
@@ -284,6 +300,7 @@ export const CURATED_PUBLIC_MOVIES: PublicMovieItem[] = [
   {
     id: 'ia-SherlockJr1924',
     archiveId: 'SherlockJr1924',
+    imdbId: 'tt0015324',
     title: 'Sherlock Jr.',
     year: '1924',
     category: 'Comedy & Classics',
@@ -322,6 +339,7 @@ interface RawItunesMovie {
 
 interface RawYtsMovie {
   id?: number;
+  imdb_code?: string;
   title?: string;
   year?: number;
   rating?: number;
@@ -496,8 +514,11 @@ async function fetchYtsPublicMovies(
     .map((m) => {
       const ytCode = (m.yt_trailer_code || '').trim();
       const hasYt = /^[a-zA-Z0-9_-]{6,20}$/.test(ytCode);
+      const imdbCode = (m.imdb_code || '').trim();
+      const validImdb = /^tt\d{5,10}$/i.test(imdbCode) ? imdbCode : undefined;
       return {
         id: `yts-${m.id}`,
+        imdbId: validImdb,
         title: m.title!,
         year: m.year ? String(m.year) : '',
         category: m.genres?.[0] || 'Cinema',
@@ -507,14 +528,17 @@ async function fetchYtsPublicMovies(
         description:
           m.summary ||
           m.description_full ||
-          'Public cinema metadata & official YouTube trailer stream via YTS public JSON API.',
+          'Public cinema catalog with multi-server playback mirrors & official YouTube trailer.',
         posterUrl: m.medium_cover_image || m.large_cover_image || '',
         embedUrl: hasYt
           ? `https://www.youtube.com/embed/${encodeURIComponent(ytCode)}?autoplay=1&rel=0`
           : undefined,
-        externalUrl: hasYt
-          ? `https://www.youtube.com/watch?v=${encodeURIComponent(ytCode)}`
-          : m.url || `https://www.youtube.com/results?search_query=${encodeURIComponent(m.title!)}`,
+        externalUrl: validImdb
+          ? `https://www.imdb.com/title/${encodeURIComponent(validImdb)}/`
+          : hasYt
+            ? `https://www.youtube.com/watch?v=${encodeURIComponent(ytCode)}`
+            : m.url ||
+              `https://www.youtube.com/results?search_query=${encodeURIComponent(m.title!)}`,
       };
     });
 }
@@ -652,6 +676,7 @@ export function publicMovieToPlayableMedia(item: PublicMovieItem): UnifiedPlayab
     description: item.description,
     posterUrl: item.posterUrl,
     archiveId: item.archiveId,
+    imdbId: item.imdbId,
     embedUrl: item.embedUrl,
     directVideoUrl: item.directVideoUrl,
     youtubeEmbedUrl: item.alternateEmbedUrl,

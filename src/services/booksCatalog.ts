@@ -61,6 +61,7 @@ export interface BookRichMetadata {
   language?: string;
   isbn?: string;
   downloads: BookDownloadLink[];
+  textFileUrl?: string;
   isBorrowOnly: boolean;
 }
 
@@ -969,6 +970,8 @@ export async function fetchBookMetadataDetails(
 
     const parsedPages = Number(meta.imagecount);
 
+    const txtDownload = downloads.find((d) => d.format === 'TXT');
+
     const rich: BookRichMetadata = {
       description: cleanText(meta.description).slice(0, 1400) || undefined,
       publisher: cleanText(meta.publisher).slice(0, 140) || undefined,
@@ -977,6 +980,7 @@ export async function fetchBookMetadataDetails(
       language: meta.language ? normalizeLanguage(meta.language).label : undefined,
       isbn: cleanText(meta.isbn).slice(0, 40) || undefined,
       downloads,
+      textFileUrl: txtDownload?.url,
       isBorrowOnly,
     };
 

@@ -12,6 +12,7 @@ import {
   ExternalLink,
   FileText,
   Globe,
+  Languages,
   Loader2,
   Lock,
   Plus,
@@ -19,6 +20,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { BookReaderTranslatorView } from '../components/BookReaderTranslatorView';
 import {
   BOOK_CATEGORY_TABS,
   BOOK_LANGUAGE_OPTIONS,
@@ -415,6 +417,7 @@ export const BooksPage: React.FC<BooksPageProps> = React.memo(
     const [bookMeta, setBookMeta] = useState<BookRichMetadata | null>(null);
     const [isLoadingMeta, setIsLoadingMeta] = useState<boolean>(false);
     const [showReader, setShowReader] = useState<boolean>(false);
+    const [showTranslatorReader, setShowTranslatorReader] = useState<boolean>(false);
     const [readerReloadNonce, setReaderReloadNonce] = useState<number>(0);
     const [readerLoaded, setReaderLoaded] = useState<boolean>(false);
     const [readerSlowNotice, setReaderSlowNotice] = useState<boolean>(false);
@@ -428,6 +431,7 @@ export const BooksPage: React.FC<BooksPageProps> = React.memo(
         const nextCat = normalizeInitialCategory(initialCategory);
         setActiveCategory(nextCat);
         setActiveBook(null);
+        setShowTranslatorReader(false);
       }
     }, [initialCategory]);
 
@@ -584,15 +588,16 @@ export const BooksPage: React.FC<BooksPageProps> = React.memo(
     );
 
     const handleOpenBook = useCallback(
-      (book: BookItem, locked: boolean, autoOpenReader = false) => {
+      (book: BookItem, locked: boolean, autoOpenReader = false, openTranslator = false) => {
         if (locked) {
           onRequireUpgrade?.(
-            `Unlock "${book.title}" and the full Books Library (reading, downloads & translation features) with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.BOOKS} books).`
+            `Unlock "${book.title}" and the full Books Library (reading, downloads & auto-translation) with the Rs. 500 Pro / VIP Package (Free plan includes the first ${FREE_LIMITS.BOOKS} books per category).`
           );
           return;
         }
         setActiveBook(book);
         setShowReader(autoOpenReader);
+        setShowTranslatorReader(openTranslator);
         setReaderReloadNonce(0);
         window.scrollTo({ top: 0, behavior: 'smooth' });
       },
@@ -669,6 +674,20 @@ export const BooksPage: React.FC<BooksPageProps> = React.memo(
               },
             ];
 
+      // Dedicated Full-Page Read & Auto-Translate Reader View
+      if (showTranslatorReader) {
+        return (
+          <BookReaderTranslatorView
+            book={activeBook}
+            metadata={bookMeta}
+            onBack={() => {
+              setShowTranslatorReader(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        );
+      }
+
       return (
         <div className="space-y-8">
           {/* Top Navigation Bar */}
@@ -744,8 +763,20 @@ export const BooksPage: React.FC<BooksPageProps> = React.memo(
                   {displayDescription}
                 </p>
 
-                {/* Primary Actions: Read / Open Book, Download, Open in New Tab, + My List */}
+                {/* Primary Actions: Read & Auto-Translate, Embedded Reader, Download, + My List, Open on Archive.org */}
                 <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowTranslatorReader(true);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 px-5 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] transition-opacity hover:opacity-95 whitespace-nowrap"
+                  >
+                    <Languages className="h-4 w-4" aria-hidden="true" />
+                    <span>Read &amp; Auto-Translate</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => {
@@ -757,16 +788,17 @@ export const BooksPage: React.FC<BooksPageProps> = React.memo(
                         });
                       }, 80);
                     }}
-                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-sky-500 px-5 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] transition-colors hover:bg-sky-400 whitespace-nowrap"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-sky-400/45 bg-sky-500/15 px-4 text-sm font-semibold text-sky-100 transition-colors hover:border-sky-300 hover:bg-sky-500/25 hover:text-white whitespace-nowrap"
                   >
-                    <BookOpen className="h-4 w-4" aria-hidden="true" />
-                    <span>{showReader ? 'Jump to Reader' : 'Read / Open Book'}</span>
+                    <BookOpen className="h-4 w-4 text-sky-300" aria-hidden="true" />
+                    <span>{showReader ? 'Jump to BookReader' : 'Scanned Reader'}</span>
                   </button>
 
                   <a
                     href={downloadLinks[0].url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    download
                     className="inline-flex h-11 items-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/18 px-4 text-sm font-semibold text-emerald-100 transition-colors hover:border-emerald-300 hover:bg-emerald-500/28 hover:text-white whitespace-nowrap"
                   >
                     <Download className="h-4 w-4 text-emerald-300" aria-hidden="true" />
@@ -976,6 +1008,13 @@ export const BooksPage: React.FC<BooksPageProps> = React.memo(
                 </p>
               )}
 
+              <p className="mt-3 rounded-xl border border-white/[0.08] bg-[#050b18]/75 px-3.5 py-2 text-[11px] text-slate-400">
+                Files open directly from Internet Archive in a new tab for safe cross-origin
+                downloading. If a direct file link is restricted, use{' '}
+                <strong className="text-slate-200">All Download Formats</strong> or{' '}
+                <strong className="text-slate-200">Open on Archive.org</strong>.
+              </p>
+
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                 {downloadLinks.map((dl) => (
                   <a
@@ -1103,16 +1142,16 @@ export const BooksPage: React.FC<BooksPageProps> = React.memo(
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <button
                       type="button"
-                      onClick={() => handleOpenBook(featuredBook, false, true)}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl bg-sky-500 px-5 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] transition-colors hover:bg-sky-400 whitespace-nowrap"
+                      onClick={() => handleOpenBook(featuredBook, false, false, true)}
+                      className="inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-r from-sky-400 to-cyan-400 px-5 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] transition-opacity hover:opacity-95 whitespace-nowrap"
                     >
-                      <BookOpen className="h-4 w-4" aria-hidden="true" />
-                      <span>Read / Open Book</span>
+                      <Languages className="h-4 w-4" aria-hidden="true" />
+                      <span>Read &amp; Auto-Translate</span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => handleOpenBook(featuredBook, false, false)}
+                      onClick={() => handleOpenBook(featuredBook, false, false, false)}
                       className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/[0.08] px-4 text-sm font-semibold text-white transition-colors hover:border-sky-400/50 hover:bg-white/[0.14] whitespace-nowrap"
                     >
                       <Download className="h-4 w-4 text-emerald-300" aria-hidden="true" />

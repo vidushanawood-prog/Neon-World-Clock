@@ -6,6 +6,7 @@ import {
   Loader2,
   Play,
   RefreshCw,
+  Server,
   Tv,
   Video,
 } from 'lucide-react';
@@ -26,6 +27,10 @@ export interface UnifiedPlayableMedia {
   description?: string;
   posterUrl?: string | null;
   archiveId?: string;
+  /** Optional IMDB ID (e.g. tt0063350) for multi-server movie mirrors */
+  imdbId?: string | null;
+  /** Optional TMDB numeric movie ID for multi-server movie mirrors */
+  tmdbId?: number | null;
   /** Embeddable Archive or YouTube iframe URL */
   embedUrl?: string;
   /** Optional direct HTML5 video URL (MP4 / M4V preview or stream) */
@@ -41,11 +46,61 @@ interface UnifiedMediaPlayerSectionProps {
   autoPlay?: boolean;
 }
 
-type ActivePlayerTab = 'native' | 'archive-embed' | 'youtube-embed' | 'direct-html5';
+type MirrorServerId = 'vidsrc-xyz' | 'vidsrc-to' | 'vidsrc-me' | '2embed';
+type ActivePlayerTab =
+  | 'native'
+  | 'archive-embed'
+  | 'youtube-embed'
+  | 'direct-html5'
+  | MirrorServerId;
+
+interface EmbedMirrorOption {
+  id: MirrorServerId;
+  label: string;
+  url: string;
+}
+
+function buildMultiServerMirrors(
+  imdbId?: string | null,
+  tmdbId?: number | null
+): EmbedMirrorOption[] {
+  const cleanImdb = imdbId && /^tt\d{5,10}$/i.test(imdbId.trim()) ? imdbId.trim() : null;
+  const cleanTmdb = typeof tmdbId === 'number' && tmdbId > 0 ? String(tmdbId) : null;
+  if (!cleanImdb && !cleanTmdb) return [];
+
+  const primaryId = cleanImdb || cleanTmdb!;
+  const queryParam = cleanImdb
+    ? `imdb=${encodeURIComponent(cleanImdb)}`
+    : `tmdb=${encodeURIComponent(cleanTmdb!)}`;
+
+  return [
+    {
+      id: 'vidsrc-xyz',
+      label: 'Server 1 · VidSrc.xyz',
+      url: `https://vidsrc.xyz/embed/movie?${queryParam}`,
+    },
+    {
+      id: 'vidsrc-to',
+      label: 'Server 2 · VidSrc.to',
+      url: `https://vidsrc.to/embed/movie/${encodeURIComponent(primaryId)}`,
+    },
+    {
+      id: 'vidsrc-me',
+      label: 'Server 3 · VidSrc.me',
+      url: `https://vidsrc.me/embed/movie?${queryParam}`,
+    },
+    {
+      id: '2embed',
+      label: 'Server 4 · 2Embed',
+      url: `https://www.2embed.cc/embed/${encodeURIComponent(primaryId)}`,
+    },
+  ];
+}
 
 /**
  * Unified, responsive full-width in-app streaming player shared across Movies & Cartoons.
- * Matches MovieDetailPage's NativeMoviePlayer theater experience with source/mirror switching,
+ * Supports direct ad-free MP4/HLS playback, Internet Archive & YouTube embeds,
+ * multi-server movie mirrors (vidsrc.xyz, vidsrc.to, vidsrc.me, 2embed),
  * Reload button, slow-load detection, and an always-visible "Open in New Tab" fallback.
  */
 export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps> = ({
@@ -81,6 +136,11 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
     return undefined;
   }, [media.youtubeEmbedUrl, media.embedUrl, isPrimaryYoutube]);
 
+  const serverMirrors = useMemo(
+    () => buildMultiServerMirrors(media.imdbId, media.tmdbId),
+    [media.imdbId, media.tmdbId]
+  );
+
   // Resolve direct ad-free MP4/HLS streams whenever an Internet Archive ID is present
   useEffect(() => {
     let cancelled = false;
@@ -94,12 +154,14 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
     setShowSlowNotice(false);
 
     // Choose immediate best initial tab so playback starts with zero dead screen
-    if (media.directVideoUrl && !media.archiveId && !youtubeEmbedUrl) {
+    if (media.directVideoUrl && !media.archiveId && !youtubeEmbedUrl && serverMirrors.length === 0) {
       setActiveTab('direct-html5');
-    } else if (youtubeEmbedUrl && !media.archiveId) {
-      setActiveTab('youtube-embed');
     } else if (archiveEmbedUrl) {
       setActiveTab('archive-embed');
+    } else if (serverMirrors.length > 0) {
+      setActiveTab(serverMirrors[0].id);
+    } else if (youtubeEmbedUrl) {
+      setActiveTab('youtube-embed');
     } else if (media.directVideoUrl) {
       setActiveTab('direct-html5');
     }
@@ -131,11 +193,26 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
       cancelled = true;
       controller.abort();
     };
-  }, [media.id, media.archiveId, media.directVideoUrl, archiveEmbedUrl, youtubeEmbedUrl]);
+  }, [
+    media.id,
+    media.archiveId,
+    media.directVideoUrl,
+    archiveEmbedUrl,
+    youtubeEmbedUrl,
+    serverMirrors,
+  ]);
+
+  const activeMirror = useMemo(
+    () => serverMirrors.find((m) => m.id === activeTab) || null,
+    [serverMirrors, activeTab]
+  );
+
+  const isIframeTab =
+    activeTab === 'archive-embed' || activeTab === 'youtube-embed' || Boolean(activeMirror);
 
   // Show helpful "Open in New Tab" hint if an iframe embed takes > 6 seconds to load
   useEffect(() => {
-    if (activeTab !== 'archive-embed' && activeTab !== 'youtube-embed') {
+    if (!isIframeTab) {
       setShowSlowNotice(false);
       return;
     }
@@ -145,14 +222,19 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
       setShowSlowNotice(true);
     }, 6000);
     return () => window.clearTimeout(timer);
-  }, [activeTab, media.id, reloadNonce]);
+  }, [activeTab, isIframeTab, media.id, reloadNonce]);
 
-  const activeIframeSrc =
-    activeTab === 'youtube-embed' ? youtubeEmbedUrl : archiveEmbedUrl;
+  const activeIframeSrc = activeMirror
+    ? activeMirror.url
+    : activeTab === 'youtube-embed'
+      ? youtubeEmbedUrl
+      : archiveEmbedUrl;
+
+  const openInNewTabUrl = activeMirror?.url || media.externalUrl;
 
   return (
     <div className="space-y-3.5">
-      {/* Unified Source / Mirror Switcher + Reload + Open in New Tab Bar */}
+      {/* Unified Source / Multi-Server Mirror Switcher + Reload + Open in New Tab Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/[0.09] bg-[#071022]/90 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-slate-400">Stream Source:</span>
@@ -209,6 +291,22 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
             </button>
           )}
 
+          {serverMirrors.map((mirror) => (
+            <button
+              key={mirror.id}
+              type="button"
+              onClick={() => setActiveTab(mirror.id)}
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                activeTab === mirror.id
+                  ? 'border-cyan-400 bg-cyan-500/20 text-white'
+                  : 'border-white/12 bg-white/[0.04] text-slate-300 hover:border-cyan-400/45 hover:text-white'
+              }`}
+            >
+              <Server className="h-3.5 w-3.5 text-cyan-300" aria-hidden="true" />
+              <span>{mirror.label}</span>
+            </button>
+          ))}
+
           {youtubeEmbedUrl && (
             <button
               type="button"
@@ -239,7 +337,7 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
           </button>
 
           <a
-            href={media.externalUrl}
+            href={openInNewTabUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3.5 text-xs font-bold text-cyan-200 transition-colors hover:border-cyan-300/70 hover:bg-cyan-500/25 hover:text-white whitespace-nowrap"
@@ -273,6 +371,7 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
               onError={() => {
                 setDirectVideoError(true);
                 if (archiveEmbedUrl) setActiveTab('archive-embed');
+                else if (serverMirrors.length > 0) setActiveTab(serverMirrors[0].id);
                 else if (youtubeEmbedUrl) setActiveTab('youtube-embed');
               }}
               className="h-full w-full bg-black object-contain"
@@ -304,12 +403,12 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
               <span className="inline-flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
                 <span>
-                  Taking longer than expected or blocked by external host? Try switching mirror or
-                  opening directly.
+                  Taking longer than expected or blocked by external host? Try switching mirror
+                  server above or opening directly in a new tab.
                 </span>
               </span>
               <a
-                href={media.externalUrl}
+                href={openInNewTabUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 font-bold text-cyan-300 hover:text-white whitespace-nowrap"
@@ -330,7 +429,7 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
             Launch this video directly in a new tab for uninterrupted playback.
           </p>
           <a
-            href={media.externalUrl}
+            href={openInNewTabUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-sky-500 px-5 text-xs font-bold text-slate-950 hover:bg-sky-400"

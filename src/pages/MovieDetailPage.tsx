@@ -37,6 +37,10 @@ import {
   type ResolvedArchivePlayback,
 } from '../services/archiveMovies';
 import { NativeMoviePlayer } from '../components/NativeMoviePlayer';
+import {
+  UnifiedMediaPlayerSection,
+  type UnifiedPlayableMedia,
+} from '../components/UnifiedMediaPlayerSection';
 import { FREE_LIMITS } from '../services/subscription';
 import type { MovieNavigationTarget } from './MoviesPage';
 
@@ -269,6 +273,52 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
 
     const hasDirectFullStream = Boolean(archivePlayback && archivePlayback.sources.length > 0);
 
+    const detailPlayableMedia = useMemo<UnifiedPlayableMedia | null>(() => {
+      const imdb = tmdbDetails?.imdb_id || null;
+      const tmdb = tmdbDetails?.id || movieId || null;
+      const ytUrl = trailer
+        ? `https://www.youtube.com/embed/${encodeURIComponent(trailer.key)}?rel=0`
+        : undefined;
+      if (!imdb && !tmdb && !ytUrl && !archivePlayback?.archiveId) return null;
+
+      const externalUrl = archivePlayback?.archiveId
+        ? `https://archive.org/details/${encodeURIComponent(archivePlayback.archiveId)}`
+        : imdb
+          ? `https://www.imdb.com/title/${encodeURIComponent(imdb)}/`
+          : trailer
+            ? `https://www.youtube.com/watch?v=${encodeURIComponent(trailer.key)}`
+            : tmdb
+              ? `https://www.themoviedb.org/movie/${tmdb}`
+              : `https://www.google.com/search?q=${encodeURIComponent(`${displayTitle} movie`)}`;
+
+      return {
+        id: `detail-${imdb || tmdb || archivePlayback?.archiveId || 'movie'}`,
+        title: displayTitle,
+        year: displayYear,
+        category: displayGenres[0] || 'Cinema',
+        sourceLabel: imdb || tmdb ? 'Multi-Server Cinema' : 'Official Trailer',
+        description: displayOverview,
+        posterUrl: backdropUrl || posterUrl,
+        archiveId: archivePlayback?.archiveId,
+        imdbId: imdb,
+        tmdbId: tmdb,
+        youtubeEmbedUrl: ytUrl,
+        externalUrl,
+      };
+    }, [
+      tmdbDetails?.imdb_id,
+      tmdbDetails?.id,
+      movieId,
+      trailer,
+      archivePlayback?.archiveId,
+      displayTitle,
+      displayYear,
+      displayGenres,
+      displayOverview,
+      backdropUrl,
+      posterUrl,
+    ]);
+
     return (
       <div className="space-y-8">
         {/* Top Action Strip: Dedicated Back to Movies Button */}
@@ -427,7 +477,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                     >
                       <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                       <span>
-                        {hasDirectFullStream ? 'Watch Full Movie (Ad-Free)' : 'Watch Preview'}
+                        {hasDirectFullStream ? 'Watch Full Movie (Direct HD)' : 'Watch Movie'}
                       </span>
                     </button>
 
@@ -486,46 +536,33 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                 <div className="flex flex-col items-center justify-center rounded-3xl border border-sky-400/25 bg-[#071022]/90 px-6 py-16 text-center">
                   <RefreshCw className="h-7 w-7 animate-spin text-sky-400" aria-hidden="true" />
                   <p className="mt-3 text-sm font-semibold text-white">
-                    Checking Internet Archive for a direct ad-free full stream…
+                    Checking direct HD streams &amp; multi-server mirrors…
                   </p>
                 </div>
-              ) : trailer ? (
+              ) : detailPlayableMedia ? (
                 <div className="space-y-3">
                   <div className="flex flex-col justify-between gap-2 rounded-2xl border border-white/[0.09] bg-[#071022]/90 p-4 sm:flex-row sm:items-center">
                     <div className="min-w-0">
                       <h2 className="text-sm font-bold text-white">
-                        Official HD Trailer · {displayTitle}
+                        Multi-Server Cinema Player · {displayTitle}
                       </h2>
                       <p className="text-xs text-slate-400">
-                        This theatrical release is not in the public domain — enjoy its ad-free
-                        official trailer here, or watch full open-access movies below.
+                        Switch between embed servers (VidSrc.xyz, VidSrc.to, VidSrc.me, 2Embed) or
+                        official trailer, use Reload, or Open in New Tab if framing is blocked.
                       </p>
                     </div>
                   </div>
 
-                  <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-sky-400/35 bg-black shadow-[0_24px_64px_-22px_rgba(14,165,233,0.4)]">
-                    <div className="aspect-video w-full bg-black">
-                      <iframe
-                        src={`https://www.youtube.com/embed/${encodeURIComponent(trailer.key)}?rel=0`}
-                        title={`${displayTitle} — Official Trailer`}
-                        className="h-full w-full border-0"
-                        allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                        allowFullScreen
-                        referrerPolicy="strict-origin-when-cross-origin"
-                      />
-                    </div>
-                  </div>
+                  <UnifiedMediaPlayerSection media={detailPlayableMedia} autoPlay={false} />
                 </div>
               ) : (
                 <div className="rounded-3xl border border-white/[0.09] bg-[#071022]/90 p-8 text-center">
                   <Film className="mx-auto h-9 w-9 text-sky-400/70" aria-hidden="true" />
                   <h2 className="mt-3 text-base font-bold text-white">
-                    No Free Public-Domain Full Stream Available
+                    No Direct Stream Available
                   </h2>
                   <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-slate-400">
-                    To keep Neon World Clock 100% free of pop-up ads and robot walls, full playback
-                    uses direct MP4/HLS streams from Internet Archive and open-access cinema. Pick
-                    any full-length ad-free movie below to watch immediately.
+                    Pick any full-length movie below to watch immediately in our in-app player.
                   </p>
                 </div>
               )}
@@ -555,7 +592,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                         onClick={() => {
                           if (locked) {
                             onRequireUpgrade?.(
-                              `Unlock "${fm.title}" and all full-length movies with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.MOVIES} movies).`
+                              `Unlock "${fm.title}" and all full-length movies with the Rs. 500 Pro / VIP Package (Free plan includes the first ${FREE_LIMITS.MOVIES} movies per category).`
                             );
                             return;
                           }
@@ -684,7 +721,7 @@ export const MovieDetailPage: React.FC<MovieDetailPageProps> = React.memo(
                         onClick={() => {
                           if (locked) {
                             onRequireUpgrade?.(
-                              `Unlock "${sim.title}" and all related titles with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.MOVIES} movies).`
+                              `Unlock "${sim.title}" and all related titles with the Rs. 500 Pro / VIP Package (Free plan includes the first ${FREE_LIMITS.MOVIES} movies per category).`
                             );
                             return;
                           }

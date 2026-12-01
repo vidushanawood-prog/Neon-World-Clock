@@ -318,10 +318,16 @@ export const LiveRadioPage: React.FC<LiveRadioPageProps> = ({
     [filteredStations, visibleLimit]
   );
 
-  const freeStationIds = useMemo(
-    () => new Set(stations.slice(0, FREE_LIMITS.LIVE_RADIO).map((s) => s.id)),
-    [stations]
-  );
+  // Free Plan gating: first 5 radio stations (indices 0–4) free within EACH category/genre
+  const freeStationIds = useMemo(() => {
+    const categoryStations =
+      activeGenre === 'All'
+        ? stations
+        : stations.filter((st) =>
+            st.tags.some((t) => t.toLowerCase() === activeGenre.toLowerCase())
+          );
+    return new Set(categoryStations.slice(0, FREE_LIMITS.LIVE_RADIO).map((s) => s.id));
+  }, [stations, activeGenre]);
 
   const isStationLocked = useCallback(
     (stationId: string) => !isProUser && !freeStationIds.has(stationId),
@@ -332,7 +338,7 @@ export const LiveRadioPage: React.FC<LiveRadioPageProps> = ({
     (station: RadioStation) => {
       if (isStationLocked(station.id)) {
         onRequireUpgrade?.(
-          `Unlock "${station.name}" and thousands of worldwide radio stations with Neon Pro (Free plan includes the first ${FREE_LIMITS.LIVE_RADIO} stations).`
+          `Unlock "${station.name}" and thousands of worldwide radio stations with Neon Pro (Free plan includes the first ${FREE_LIMITS.LIVE_RADIO} stations per category).`
         );
         return;
       }
@@ -376,7 +382,7 @@ export const LiveRadioPage: React.FC<LiveRadioPageProps> = ({
     [activeStation, filteredStations, stations, isProUser, freeStationIds]
   );
 
-  // If user is downgraded from Pro to Free while listening to a locked station (5th+), stop playback cleanly
+  // If user is downgraded from Pro to Free while listening to a locked station (index 5+), stop playback cleanly
   useEffect(() => {
     if (activeStation && isStationLocked(activeStation.id)) {
       stopAudioEngine();
@@ -398,7 +404,7 @@ export const LiveRadioPage: React.FC<LiveRadioPageProps> = ({
       const first = unlockedList[0];
       if (!first) {
         onRequireUpgrade?.(
-          `Unlock all ${selectedCountry.name} radio stations with Neon Pro (Free plan includes the first ${FREE_LIMITS.LIVE_RADIO} stations per country).`
+          `Unlock all ${selectedCountry.name} radio stations with Neon Pro (Free plan includes the first ${FREE_LIMITS.LIVE_RADIO} stations per category).`
         );
         return;
       }

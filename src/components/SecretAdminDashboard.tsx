@@ -18,7 +18,9 @@ import {
   adminDeleteUserProfile,
   adminSetUserBanned,
   adminSetUserPlan,
+  auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
+  isVerifiedBootstrappedAdmin,
   subscribeToAllUsers,
   type FirestoreUserProfile,
 } from '../lib/firebase';
@@ -35,6 +37,8 @@ interface SecretAdminDashboardProps {
   onClose: () => void;
   currentUserEmail: string | null;
   currentUserUid: string | null;
+  isFirebaseSignedIn?: boolean;
+  isEmailVerified?: boolean;
   onSignOutAndSwitch?: () => void;
 }
 
@@ -43,6 +47,8 @@ export const SecretAdminDashboard: React.FC<SecretAdminDashboardProps> = ({
   onClose,
   currentUserEmail,
   currentUserUid,
+  isFirebaseSignedIn = false,
+  isEmailVerified = false,
   onSignOutAndSwitch,
 }) => {
   const [users, setUsers] = useState<FirestoreUserProfile[]>([]);
@@ -57,48 +63,99 @@ export const SecretAdminDashboard: React.FC<SecretAdminDashboardProps> = ({
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [confirmDeleteUser, setConfirmDeleteUser] = useState<FirestoreUserProfile | null>(null);
 
-  const isSignedInAsAdmin =
+  const hasAdminEmail =
     Boolean(currentUserEmail) &&
     currentUserEmail?.trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
 
+  const isVerifiedAdmin = Boolean(
+    isFirebaseSignedIn &&
+      isEmailVerified &&
+      hasAdminEmail &&
+      isVerifiedBootstrappedAdmin()
+  );
+
   useEffect(() => {
     if (!isOpen) return;
+
+    if (!isVerifiedAdmin) {
+      setUsers([]);
+      setReceiptCodes([]);
+      setLoading(false);
+      if (!isFirebaseSignedIn) {
+        setSyncError(
+          `Firestore Admin access is restricted to verified owner account (${BOOTSTRAPPED_ADMIN_EMAIL}). Please sign in with your admin email to manage live users.`
+        );
+      } else if (!hasAdminEmail) {
+        setSyncError(
+          `Currently signed in as ${currentUserEmail || 'another user'}. Firestore Admin access is restricted to verified owner account (${BOOTSTRAPPED_ADMIN_EMAIL}).`
+        );
+      } else {
+        setSyncError(
+          `Your admin email (${BOOTSTRAPPED_ADMIN_EMAIL}) is not verified yet. Please verify your email in Account settings to unlock live Firestore admin controls.`
+        );
+      }
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribeUsers: (() => void) | null = null;
+    let unsubscribeCodes: (() => void) | null = null;
+
     setLoading(true);
     setSyncError(null);
 
-    const unsubscribe = subscribeToAllUsers(
-      (list) => {
-        setUsers(list);
-        setLoading(false);
-        setSyncError(null);
-      },
-      (err) => {
-        setLoading(false);
-        const msg = err?.message || 'Unable to sync users from Firestore.';
-        if (msg.toLowerCase().includes('permission')) {
-          setSyncError(
-            `Firestore Admin access is restricted to verified owner account (${BOOTSTRAPPED_ADMIN_EMAIL}). Please sign in with your admin email to manage live users.`
-          );
-        } else {
-          setSyncError(msg);
-        }
+    const startAdminListeners = async () => {
+      // Refresh ID token so Firestore security rules always see email_verified: true
+      try {
+        await auth?.currentUser?.getIdToken(true);
+      } catch {
+        // Proceed with existing token if offline/transient refresh error
       }
-    );
 
-    const unsubscribeCodes = subscribeToAllReceiptCodes(
-      (codes) => {
-        setReceiptCodes(codes);
-      },
-      () => {
-        // Permission notice is already surfaced via subscribeToAllUsers
+      if (cancelled || !isVerifiedBootstrappedAdmin()) {
+        return;
       }
-    );
+
+      unsubscribeUsers = subscribeToAllUsers(
+        (list) => {
+          if (cancelled) return;
+          setUsers(list);
+          setLoading(false);
+          setSyncError(null);
+        },
+        (err) => {
+          if (cancelled) return;
+          setLoading(false);
+          const msg = err?.message || 'Unable to sync users from Firestore.';
+          if (msg.toLowerCase().includes('permission')) {
+            setSyncError(
+              `Firestore Admin access is restricted to verified owner account (${BOOTSTRAPPED_ADMIN_EMAIL}). Please sign in with your admin email to manage live users.`
+            );
+          } else {
+            setSyncError(msg);
+          }
+        }
+      );
+
+      unsubscribeCodes = subscribeToAllReceiptCodes(
+        (codes) => {
+          if (cancelled) return;
+          setReceiptCodes(codes);
+        },
+        () => {
+          // Permission notice is already surfaced via subscribeToAllUsers
+        }
+      );
+    };
+
+    void startAdminListeners();
 
     return () => {
-      unsubscribe();
-      unsubscribeCodes();
+      cancelled = true;
+      unsubscribeUsers?.();
+      unsubscribeCodes?.();
     };
-  }, [isOpen, currentUserEmail]);
+  }, [isOpen, isVerifiedAdmin, isFirebaseSignedIn, hasAdminEmail, currentUserEmail, currentUserUid]);
 
   useEffect(() => {
     if (!toast) return;
@@ -340,7 +397,7 @@ export const SecretAdminDashboard: React.FC<SecretAdminDashboardProps> = ({
                 <div className="space-y-2">
                   <p className="font-semibold text-amber-200">Admin Account Authentication Required</p>
                   <p className="text-xs leading-relaxed text-amber-100/90">{syncError}</p>
-                  {!isSignedInAsAdmin && onSignOutAndSwitch && (
+                  {!isVerifiedAdmin && onSignOutAndSwitch && (
                     <button
                       type="button"
                       onClick={() => {
@@ -350,7 +407,7 @@ export const SecretAdminDashboard: React.FC<SecretAdminDashboardProps> = ({
                       className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      Switch to Admin Account
+                      {isFirebaseSignedIn ? 'Switch to Admin Account' : 'Sign In as Admin'}
                     </button>
                   )}
                 </div>

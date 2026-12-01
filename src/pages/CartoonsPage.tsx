@@ -502,16 +502,32 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
       return () => observer.disconnect();
     }, [activeCartoon, activeCategory, isLoading, isLoadingMore, loadCatalogPage, page, totalPages]);
 
-    const isRowIndexLocked = useCallback(
-      (_item: CartoonItem, index: number) => !isProUser && index >= FREE_LIMITS.CARTOONS,
-      [isProUser]
+    // Exact Free Plan Rule for Cartoons: ONLY the first 10 items OVERALL (indices 0–9 across
+    // the entire Cartoons catalog, NOT per category) are free; all remaining items (10+) are locked.
+    const overallFreeCartoonIds = useMemo(() => {
+      const ids = new Set<string>();
+      const masterOrder: CartoonItem[] = [
+        ...FEATURED_HERO_CARTOONS,
+        ...YOUTUBE_CARTOON_FEEDS,
+        ...CURATED_CLASSIC_CARTOONS,
+      ];
+      for (const item of masterOrder) {
+        ids.add(item.id);
+        if (ids.size >= FREE_LIMITS.CARTOONS) break;
+      }
+      return ids;
+    }, []);
+
+    const isCartoonLocked = useCallback(
+      (item: CartoonItem, _index?: number) => !isProUser && !overallFreeCartoonIds.has(item.id),
+      [isProUser, overallFreeCartoonIds]
     );
 
     const handleSelectCartoon = useCallback(
       (item: CartoonItem, locked: boolean) => {
         if (locked) {
           onRequireUpgrade?.(
-            `Unlock "${item.title}" and all 50,000+ Cartoons & Animated Movies with the Rs. 500 Pro / VIP Package (Free preview includes the first ${FREE_LIMITS.CARTOONS} cartoons).`
+            `Unlock "${item.title}" and all 50,000+ Cartoons & Animated Movies with the Rs. 500 Pro / VIP Package (Free plan includes the first ${FREE_LIMITS.CARTOONS} cartoons overall).`
           );
           return;
         }
@@ -745,7 +761,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
               subtitle="Pick another episode or animated film without leaving the player"
               items={relatedCartoons}
               watchlistIds={watchlistIds}
-              isItemLocked={isRowIndexLocked}
+              isItemLocked={isCartoonLocked}
               onSelectCartoon={handleSelectCartoon}
               onToggleWatchlist={handleToggleCardWatchlist}
             />
@@ -832,14 +848,23 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
 
                   {/* Primary Action Buttons */}
                   <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectCartoon(featuredCartoon, false)}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl bg-sky-500 px-5 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] transition-colors hover:bg-sky-400 whitespace-nowrap"
-                    >
-                      <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-                      <span>Watch Now</span>
-                    </button>
+                    {(() => {
+                      const heroLocked = isCartoonLocked(featuredCartoon);
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectCartoon(featuredCartoon, heroLocked)}
+                          className="inline-flex h-11 items-center gap-2 rounded-xl bg-sky-500 px-5 text-sm font-bold text-slate-950 shadow-[0_0_24px_rgba(56,189,248,0.45)] transition-colors hover:bg-sky-400 whitespace-nowrap"
+                        >
+                          {heroLocked ? (
+                            <Lock className="h-4 w-4" aria-hidden="true" />
+                          ) : (
+                            <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                          )}
+                          <span>{heroLocked ? 'Unlock Pro · Watch' : 'Watch Now'}</span>
+                        </button>
+                      );
+                    })()}
 
                     <button
                       type="button"
@@ -1044,7 +1069,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
                     key={`wl-${item.id}`}
                     item={item}
                     inWatchlist={watchlistIds.has(item.numericId)}
-                    isLocked={isRowIndexLocked(item, idx)}
+                    isLocked={isCartoonLocked(item, idx)}
                     onSelect={handleSelectCartoon}
                     onToggleWatchlist={handleToggleCardWatchlist}
                     layout="grid"
@@ -1068,7 +1093,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
                     }
                     items={watchlistCartoons}
                     watchlistIds={watchlistIds}
-                    isItemLocked={isRowIndexLocked}
+                    isItemLocked={isCartoonLocked}
                     onSelectCartoon={handleSelectCartoon}
                     onToggleWatchlist={handleToggleCardWatchlist}
                     onViewAll={() => setActiveCategory('my-list')}
@@ -1080,7 +1105,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
                   subtitle="Instant HD animated favorites & open-source 3D hits"
                   items={curatedRows.trending}
                   watchlistIds={watchlistIds}
-                  isItemLocked={isRowIndexLocked}
+                  isItemLocked={isCartoonLocked}
                   onSelectCartoon={handleSelectCartoon}
                   onToggleWatchlist={handleToggleCardWatchlist}
                   onViewAll={() => setActiveCategory('all')}
@@ -1091,7 +1116,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
                   subtitle="Spooky cartoon mysteries, haunted castles & animated detective reels"
                   items={curatedRows.scoobyMystery}
                   watchlistIds={watchlistIds}
-                  isItemLocked={isRowIndexLocked}
+                  isItemLocked={isCartoonLocked}
                   onSelectCartoon={handleSelectCartoon}
                   onToggleWatchlist={handleToggleCardWatchlist}
                   onViewAll={() => setActiveCategory('scooby-mystery')}
@@ -1102,7 +1127,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
                   subtitle="Golden Age Looney Tunes, Popeye, Betty Boop, Fleischer Superman & retro shorts"
                   items={curatedRows.classicCartoons}
                   watchlistIds={watchlistIds}
-                  isItemLocked={isRowIndexLocked}
+                  isItemLocked={isCartoonLocked}
                   onSelectCartoon={handleSelectCartoon}
                   onToggleWatchlist={handleToggleCardWatchlist}
                   onViewAll={() => setActiveCategory('classic-cartoons')}
@@ -1113,7 +1138,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
                   subtitle="Full-length animated feature films & Blender open cinema"
                   items={curatedRows.animatedMovies}
                   watchlistIds={watchlistIds}
-                  isItemLocked={isRowIndexLocked}
+                  isItemLocked={isCartoonLocked}
                   onSelectCartoon={handleSelectCartoon}
                   onToggleWatchlist={handleToggleCardWatchlist}
                   onViewAll={() => setActiveCategory('animated-movies')}
@@ -1124,7 +1149,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
                   subtitle="Multi-hour cartoon compilations & curated YouTube animation streams"
                   items={curatedRows.marathonsYoutube}
                   watchlistIds={watchlistIds}
-                  isItemLocked={isRowIndexLocked}
+                  isItemLocked={isCartoonLocked}
                   onSelectCartoon={handleSelectCartoon}
                   onToggleWatchlist={handleToggleCardWatchlist}
                   onViewAll={() => setActiveCategory('youtube-channels')}
@@ -1210,7 +1235,7 @@ export const CartoonsPage: React.FC<CartoonsPageProps> = React.memo(
                         key={`grid-${item.id}`}
                         item={item}
                         inWatchlist={watchlistIds.has(item.numericId)}
-                        isLocked={isRowIndexLocked(item, idx)}
+                        isLocked={isCartoonLocked(item, idx)}
                         onSelect={handleSelectCartoon}
                         onToggleWatchlist={handleToggleCardWatchlist}
                         layout="grid"

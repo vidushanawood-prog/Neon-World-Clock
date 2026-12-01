@@ -758,10 +758,26 @@ export const EntertainmentLivePage: React.FC<EntertainmentLivePageProps> = React
       return working.concat(untested, offline);
     }, [channels, activeCategory, hideOffline, liveOnly, channelHealth, deferredSearchQuery]);
 
-    // Independent 4-free-channels-per-category gating (preserving existing Freemium/Pro rules)
-    const { freeIdsByCategory, allFreeIdsAcrossCategories } = useMemo(() => {
+    // Independent 5-free-channels-per-category gating (indices 0–4 free per category, 5+ locked)
+    const { freeIdsByCategory, freeIdsForAll, allFreeIdsAcrossCategories } = useMemo(() => {
       const byCat = {} as Record<EntertainmentCategory, Set<string>>;
       const union = new Set<string>();
+
+      const allWorking: string[] = [];
+      const allUntested: string[] = [];
+      const allOffline: string[] = [];
+
+      for (let i = 0; i < channels.length; i++) {
+        const ch = channels[i];
+        const health = channelHealth[ch.id];
+        if (health === 'working' || (ch.preVerified && health !== 'offline')) allWorking.push(ch.id);
+        else if (health === 'offline') allOffline.push(ch.id);
+        else allUntested.push(ch.id);
+      }
+
+      const topAllIds = allWorking.concat(allUntested, allOffline).slice(0, FREE_LIMITS.CATEGORY_ITEMS);
+      const allSet = new Set(topAllIds);
+      for (const id of topAllIds) union.add(id);
 
       for (const cat of ENTERTAINMENT_CATEGORY_IDS) {
         const working: string[] = [];
@@ -783,7 +799,11 @@ export const EntertainmentLivePage: React.FC<EntertainmentLivePageProps> = React
         for (const id of topIds) union.add(id);
       }
 
-      return { freeIdsByCategory: byCat, allFreeIdsAcrossCategories: union };
+      return {
+        freeIdsByCategory: byCat,
+        freeIdsForAll: allSet,
+        allFreeIdsAcrossCategories: union,
+      };
     }, [channels, channelHealth]);
 
     const isChannelLocked = useCallback(
@@ -792,9 +812,9 @@ export const EntertainmentLivePage: React.FC<EntertainmentLivePageProps> = React
         if (activeCategory !== 'all') {
           return !freeIdsByCategory[activeCategory]?.has(channelId);
         }
-        return !allFreeIdsAcrossCategories.has(channelId);
+        return !freeIdsForAll.has(channelId);
       },
-      [isProUser, activeCategory, freeIdsByCategory, allFreeIdsAcrossCategories]
+      [isProUser, activeCategory, freeIdsByCategory, freeIdsForAll]
     );
 
     // If a Pro user downgrades to Free while watching a locked channel, switch to an unlocked channel
@@ -805,13 +825,13 @@ export const EntertainmentLivePage: React.FC<EntertainmentLivePageProps> = React
       if (!downgraded) return;
       if (selectedChannelId && !allFreeIdsAcrossCategories.has(selectedChannelId)) {
         const firstUnlocked =
-          channels.find((ch) => allFreeIdsAcrossCategories.has(ch.id)) || channels[0];
+          channels.find((ch) => freeIdsForAll.has(ch.id)) || channels[0];
         if (firstUnlocked) {
           setSelectedChannelId(firstUnlocked.id);
           setStatus('connecting');
         }
       }
-    }, [isProUser, selectedChannelId, allFreeIdsAcrossCategories, channels]);
+    }, [isProUser, selectedChannelId, allFreeIdsAcrossCategories, freeIdsForAll, channels]);
 
     // Quick-switch spotlight cards below the player (shows verified Sri Lanka channels when SL tab is active, otherwise verified working streams)
     const quickSwitchChannels = useMemo(() => {

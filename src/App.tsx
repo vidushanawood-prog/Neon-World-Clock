@@ -3136,8 +3136,10 @@ export default function App() {
       <SecretAdminDashboard
         isOpen={adminDashboardOpen}
         onClose={() => setAdminDashboardOpen(false)}
-        currentUserEmail={firebaseUser?.email || authSession?.email || null}
+        currentUserEmail={firebaseUser?.email || null}
         currentUserUid={firebaseUser?.uid || null}
+        isFirebaseSignedIn={Boolean(firebaseUser)}
+        isEmailVerified={Boolean(firebaseUser?.emailVerified)}
         onSignOutAndSwitch={() => {
           void handleLogout();
           navigate({ page: 'account' });
