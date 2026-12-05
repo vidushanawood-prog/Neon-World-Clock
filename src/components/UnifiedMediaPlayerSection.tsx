@@ -261,13 +261,21 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
 
   const openInNewTabUrl = activeMirror?.url || media.externalUrl;
 
-  // Apply popup/redirect containment sandbox ONLY when Popup Shield is enabled on third-party mirrors.
-  // Permits scripts, same-origin storage/CDN requests, forms, and presentation/fullscreen,
-  // while omitting allow-popups and allow-top-navigation to prevent unwanted popups and parent redirects.
-  const iframeSandboxAttr =
-    popupShieldEnabled && Boolean(activeMirror)
-      ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
-      : undefined;
+  const [isPointerInStage, setIsPointerInStage] = useState<boolean>(false);
+
+  // Non-intrusive Popup & Redirect Shield: guards against unexpected top-frame redirects
+  // triggered while interacting with third-party embed mirrors without adding an iframe
+  // `sandbox` attribute (which causes VidSrc/2Embed to block playback with "Sandbox not allowed").
+  useEffect(() => {
+    if (!popupShieldEnabled || !activeMirror || !isPointerInStage) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [popupShieldEnabled, activeMirror, isPointerInStage]);
 
   return (
     <div className="space-y-3.5">
@@ -364,18 +372,15 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
           {Boolean(activeMirror) && (
             <button
               type="button"
-              onClick={() => {
-                setPopupShieldEnabled((prev) => !prev);
-                setReloadNonce((n) => n + 1);
-              }}
-              title="Blocks unwanted popup windows and external page redirects from third-party embed servers. Toggle off if a mirror requires compatibility mode."
+              onClick={() => setPopupShieldEnabled((prev) => !prev)}
+              title="Guards against unexpected page redirects while watching third-party embed mirrors without restricting iframe video playback."
               className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                 popupShieldEnabled
                   ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
                   : 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
               }`}
             >
-              <span>Popup Shield: {popupShieldEnabled ? 'On' : 'Compatibility'}</span>
+              <span>Popup Shield: {popupShieldEnabled ? 'On' : 'Off'}</span>
             </button>
           )}
 
@@ -447,14 +452,15 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
         <div className="space-y-2.5">
           <div
             ref={iframeStageRef}
+            onMouseEnter={() => setIsPointerInStage(true)}
+            onMouseLeave={() => setIsPointerInStage(false)}
             className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-sky-400/35 bg-black shadow-[0_24px_64px_-22px_rgba(14,165,233,0.4)]"
           >
             <div className="relative aspect-video w-full bg-black">
               <iframe
-                key={`iframe-${media.id}-${activeTab}-${popupShieldEnabled ? 'shield' : 'compat'}-${reloadNonce}`}
+                key={`iframe-${media.id}-${activeTab}-${reloadNonce}`}
                 src={activeIframeSrc}
                 title={media.title}
-                sandbox={iframeSandboxAttr}
                 onLoad={() => {
                   setIframeLoaded(true);
                   setShowSlowNotice(false);
