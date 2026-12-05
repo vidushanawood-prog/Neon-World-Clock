@@ -116,6 +116,35 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
   const [showSlowNotice, setShowSlowNotice] = useState<boolean>(false);
   const [directVideoError, setDirectVideoError] = useState<boolean>(false);
 
+  // Popup & Redirect Shield for external third-party embed iframes (blocks new popup windows
+  // and top-frame redirects via standard iframe sandboxing without modifying internal iframe content
+  // or blocking any video CDN / streaming requests). Can be toggled off if a mirror requires it.
+  const [popupShieldEnabled, setPopupShieldEnabled] = useState<boolean>(true);
+  const [isStageFullscreen, setIsStageFullscreen] = useState<boolean>(false);
+  const iframeStageRef = React.useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsStageFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
+  }, []);
+
+  const handleToggleStageFullscreen = async () => {
+    const target = iframeStageRef.current;
+    if (!target) return;
+    try {
+      if (!document.fullscreenElement) {
+        await target.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch {
+      // Ignore if browser blocks fullscreen
+    }
+  };
+
   const isPrimaryYoutube = Boolean(
     media.embedUrl && /youtube\.com\/embed|youtu\.be/i.test(media.embedUrl)
   );
@@ -232,9 +261,17 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
 
   const openInNewTabUrl = activeMirror?.url || media.externalUrl;
 
+  // Apply popup/redirect containment sandbox ONLY when Popup Shield is enabled on third-party mirrors.
+  // Permits scripts, same-origin storage/CDN requests, forms, and presentation/fullscreen,
+  // while omitting allow-popups and allow-top-navigation to prevent unwanted popups and parent redirects.
+  const iframeSandboxAttr =
+    popupShieldEnabled && Boolean(activeMirror)
+      ? 'allow-scripts allow-same-origin allow-forms allow-presentation'
+      : undefined;
+
   return (
     <div className="space-y-3.5">
-      {/* Unified Source / Multi-Server Mirror Switcher + Reload + Open in New Tab Bar */}
+      {/* Unified Source / Multi-Server Mirror Switcher + Popup Shield + Reload + Open in New Tab Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-white/[0.09] bg-[#071022]/90 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-semibold text-slate-400">Stream Source:</span>
@@ -324,6 +361,34 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {Boolean(activeMirror) && (
+            <button
+              type="button"
+              onClick={() => {
+                setPopupShieldEnabled((prev) => !prev);
+                setReloadNonce((n) => n + 1);
+              }}
+              title="Blocks unwanted popup windows and external page redirects from third-party embed servers. Toggle off if a mirror requires compatibility mode."
+              className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
+                popupShieldEnabled
+                  ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  : 'border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25'
+              }`}
+            >
+              <span>Popup Shield: {popupShieldEnabled ? 'On' : 'Compatibility'}</span>
+            </button>
+          )}
+
+          {isIframeTab && (
+            <button
+              type="button"
+              onClick={() => void handleToggleStageFullscreen()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-3 text-xs font-semibold text-slate-200 transition-colors hover:border-sky-400/50 hover:text-white whitespace-nowrap"
+            >
+              <span>{isStageFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -380,12 +445,16 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
         </div>
       ) : activeIframeSrc ? (
         <div className="space-y-2.5">
-          <div className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-sky-400/35 bg-black shadow-[0_24px_64px_-22px_rgba(14,165,233,0.4)]">
+          <div
+            ref={iframeStageRef}
+            className="mx-auto max-w-5xl overflow-hidden rounded-3xl border border-sky-400/35 bg-black shadow-[0_24px_64px_-22px_rgba(14,165,233,0.4)]"
+          >
             <div className="relative aspect-video w-full bg-black">
               <iframe
-                key={`iframe-${media.id}-${activeTab}-${reloadNonce}`}
+                key={`iframe-${media.id}-${activeTab}-${popupShieldEnabled ? 'shield' : 'compat'}-${reloadNonce}`}
                 src={activeIframeSrc}
                 title={media.title}
+                sandbox={iframeSandboxAttr}
                 onLoad={() => {
                   setIframeLoaded(true);
                   setShowSlowNotice(false);
@@ -404,7 +473,8 @@ export const UnifiedMediaPlayerSection: React.FC<UnifiedMediaPlayerSectionProps>
                 <AlertCircle className="h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
                 <span>
                   Taking longer than expected or blocked by external host? Try switching mirror
-                  server above or opening directly in a new tab.
+                  server above, toggling Popup Shield to Compatibility, or opening directly in a new
+                  tab.
                 </span>
               </span>
               <a
